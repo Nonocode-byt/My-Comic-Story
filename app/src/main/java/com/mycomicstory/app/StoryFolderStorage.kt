@@ -108,10 +108,7 @@ object StoryFolderStorage {
         val fileName = if (project.isSeries) {
             "Part ${safeName(project.seriesPart.ifBlank { "1" })}.$extension"
         } else "Story.$extension"
-        val temporaryName = ".$fileName.tmp-${UUID.randomUUID()}"
-        val temporaryUri = DocumentsContract.createDocument(context.contentResolver, destination, mime, temporaryName)
-            ?: throw IOException("Unable to create temporary export file")
-        return ExportTarget(destination, temporaryUri, fileName)
+        return createStagedFile(context, destination, fileName, mime)
     }
 
     /**
@@ -219,37 +216,38 @@ object StoryFolderStorage {
             ?: throw IOException("Unable to create folder: " + name)
     }
 
-    private fun createOrReplaceFile(context: Context, parent: Uri, name: String, mime: String): Uri {
-        val resolver = context.contentResolver
-        val parentId = DocumentsContract.getDocumentId(parent)
-        val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(parent, parentId)
-        val projection = arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME)
-        resolver.query(childrenUri, projection, null, null, null)?.use { cursor ->
-            val idCol = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
-            val nameCol = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
-            while (cursor.moveToNext()) {
-                if (cursor.getString(nameCol) == name) {
-                    val oldUri = DocumentsContract.buildDocumentUriUsingTree(parent, cursor.getString(idCol))
-                    DocumentsContract.deleteDocument(resolver, oldUri)
-                    break
-                }
-            }
-        }
-        return DocumentsContract.createDocument(resolver, parent, mime, name)
-            ?: throw IOException("Unable to create file: " + name)
-    }
-
     private fun writeFile(context: Context, parent: Uri, name: String, mime: String, content: String) {
-        val uri = createOrReplaceFile(context, parent, name, mime)
-        context.contentResolver.openOutputStream(uri, "wt")?.bufferedWriter(Charsets.UTF_8)?.use { it.write(content) }
-            ?: throw IOException("Unable to write " + name)
+        val target = createStagedFile(context, parent, name, mime)
+        try {
+            context.contentResolver.openOutputStream(target.temporaryUri, "wt")
+                ?.bufferedWriter(Charsets.UTF_8)?.use { it.write(content) }
+                ?: throw IOException("Unable to write " + name)
+            commitExport(context, target)
+        } catch (error: Exception) {
+            discardExport(context, target)
+            throw error
+        }
     }
 
     private fun copyFile(context: Context, source: Uri, parent: Uri, name: String, mime: String) {
-        val target = createOrReplaceFile(context, parent, name, mime)
-        context.contentResolver.openInputStream(source)?.use { input ->
-            context.contentResolver.openOutputStream(target, "wt")?.use { output -> input.copyTo(output) }
-                ?: throw IOException("Unable to write cover image")
-        } ?: throw IOException("Unable to read cover image")
+        val target = createStagedFile(context, parent, name, mime)
+        try {
+            context.contentResolver.openInputStream(source)?.use { input ->
+                context.contentResolver.openOutputStream(target.temporaryUri, "wt")?.use { output ->
+                    input.copyTo(output)
+                } ?: throw IOException("Unable to write cover image")
+            } ?: throw IOException("Unable to read cover image")
+            commitExport(context, target)
+        } catch (error: Exception) {
+            discardExport(context, target)
+            throw error
+        }
+    }
+
+    private fun createStagedFile(context: Context, parent: Uri, name: String, mime: String): ExportTarget {
+        val temporaryName = ".$name.tmp-${UUID.randomUUID()}"
+        val temporaryUri = DocumentsContract.createDocument(context.contentResolver, parent, mime, temporaryName)
+            ?: throw IOException("Unable to create temporary file: " + name)
+        return ExportTarget(parent, temporaryUri, name)
     }
 }
