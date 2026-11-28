@@ -88,25 +88,6 @@ private fun StorySetupScreen() {
     var storyText by remember { mutableStateOf("") }
     var coverImageUri by remember { mutableStateOf("") }
     var coverStyle by remember { mutableStateOf("Classic") }
-    val pdfExporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
-        if (uri != null) {
-            val exportProject = StoryProject(
-                idea = idea, author = author, age = age, format = format, length = length,
-                isSeries = isSeries, narration = narration, narrator = narrator, speed = speed,
-                genres = selectedGenres.toList(), title = storyTitle, storyText = storyText,
-                coverImageUri = coverImageUri, coverStyle = coverStyle
-            )
-            scope.launch {
-                saveStatus = "جاري تجهيز ملف PDF..."
-                try {
-                    withContext(Dispatchers.IO) { PdfExporter.write(context, uri, exportProject, chapters) }
-                    saveStatus = "تم تصدير ملف PDF بنجاح"
-                } catch (error: Exception) {
-                    saveStatus = "تعذر تصدير PDF: ${error.localizedMessage ?: "خطأ غير معروف"}"
-                }
-            }
-        }
-    }
     val coverPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             try { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { }
@@ -127,6 +108,26 @@ private fun StorySetupScreen() {
     var currentId by remember { mutableStateOf<Long?>(null) }
     var projects by remember { mutableStateOf(emptyList<StoryProject>()) }
     var saveStatus by remember { mutableStateOf("الحفظ المحلي مفعّل") }
+
+    val pdfExporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
+        if (uri != null) {
+            val exportProject = StoryProject(
+                idea = idea, author = author, age = age, format = format, length = length,
+                isSeries = isSeries, narration = narration, narrator = narrator, speed = speed,
+                genres = selectedGenres.toList(), title = storyTitle, storyText = storyText,
+                coverImageUri = coverImageUri, coverStyle = coverStyle
+            )
+            scope.launch {
+                saveStatus = "جاري تجهيز ملف PDF..."
+                try {
+                    withContext(Dispatchers.IO) { PdfExporter.write(context, uri, exportProject, chapters) }
+                    saveStatus = "تم تصدير ملف PDF بنجاح"
+                } catch (error: Exception) {
+                    saveStatus = "تعذر تصدير PDF: ${error.localizedMessage ?: "خطأ غير معروف"}"
+                }
+            }
+        }
+    }
 
     val genres = listOf(
         "مغامرات", "فانتازيا", "خيال علمي", "غموض", "تحقيق", "كوميديا",
