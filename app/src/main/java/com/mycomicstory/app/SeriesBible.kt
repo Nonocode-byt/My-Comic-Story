@@ -38,8 +38,11 @@ data class SeriesBible(
         val heading = "SERIES BIBLE — USER-EDITED CONTINUITY REFERENCE\n"
         if (heading.length + rendered.length <= maxTotalChars) return heading + rendered
 
-        val available = (maxTotalChars - heading.length - 45).coerceAtLeast(0)
-        return heading + rendered.take(available) +
-            "\n[Series Bible prompt context shortened to fit the configured limit; full notes remain saved locally.]"
+        val notice = "\n[Prompt context shortened to fit the configured limit; full notes remain saved locally.]"
+        if (maxTotalChars <= heading.length + notice.length) {
+            return (heading + notice).take(maxTotalChars)
+        }
+        val available = maxTotalChars - heading.length - notice.length
+        return heading + rendered.take(available) + notice
     }
 }
