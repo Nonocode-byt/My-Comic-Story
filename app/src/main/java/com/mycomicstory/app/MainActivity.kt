@@ -112,6 +112,7 @@ private fun StorySetupScreen() {
     var saveStatus by remember { mutableStateOf("الحفظ المحلي مفعّل") }
     var validationReport by remember { mutableStateOf<StoryValidationReport?>(null) }
     var storyPrompt by remember { mutableStateOf("") }
+    var chapterPrompt by remember { mutableStateOf("") }
     var watermarkEnabled by remember { mutableStateOf(preferences.getBoolean("watermark_enabled", true)) }
     var watermarkPosition by remember { mutableStateOf(preferences.getString("watermark_position", "أسفل اليمين") ?: "أسفل اليمين") }
     var watermarkSize by remember { mutableStateOf(preferences.getString("watermark_size", "متوسط") ?: "متوسط") }
@@ -425,11 +426,49 @@ private fun StorySetupScreen() {
                         minLines = 5,
                         label = { Text("Chapter text (English)") }
                     )
+                    OutlinedButton(
+                        onClick = {
+                            chapterPrompt = ChapterDraftPromptBuilder.build(
+                                chapterIndex = index,
+                                chapters = chapters,
+                                title = storyTitle,
+                                idea = idea,
+                                age = age,
+                                format = format,
+                                genres = selectedGenres.toList(),
+                                isSeries = isSeries,
+                                seriesPart = seriesPart,
+                                characters = characters,
+                                existingManuscript = storyText
+                            )
+                            saveStatus = "تم تجهيز Prompt للفصل ${index + 1} — لم يتم توليد النص داخل التطبيق"
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("تجهيز Prompt لكتابة الفصل ده") }
                     TextButton(onClick = { chapters = chapters.filterIndexed { i, _ -> i != index } }) {
                         Text("حذف الفصل")
                     }
                 }
             }
+        }
+        if (chapterPrompt.isNotBlank()) {
+            SectionTitle("Prompt الفصل المحدد")
+            Text("التعليمات دي بتجهّز كتابة فصل واحد مع سياق الفصول السابقة واللاحقة والشخصيات. لازم تستخدمها مع أداة كتابة خارجية؛ التطبيق لا يولّد النص تلقائيًا.")
+            OutlinedTextField(
+                value = chapterPrompt,
+                onValueChange = {},
+                readOnly = true,
+                modifier = Modifier.fillMaxWidth(),
+                minLines = 6,
+                label = { Text("Chapter draft prompt (English)") }
+            )
+            OutlinedButton(
+                onClick = {
+                    val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Chapter Draft Prompt", chapterPrompt))
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("نسخ Prompt الفصل") }
         }
         OutlinedButton(
             onClick = { chapters = chapters + StoryChapter(projectId = currentId ?: 0L, title = "Chapter ${chapters.size + 1}", content = "", position = chapters.size) },
