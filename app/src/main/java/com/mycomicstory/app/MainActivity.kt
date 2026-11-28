@@ -88,6 +88,25 @@ private fun StorySetupScreen() {
     var storyText by remember { mutableStateOf("") }
     var coverImageUri by remember { mutableStateOf("") }
     var coverStyle by remember { mutableStateOf("Classic") }
+    val pdfExporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
+        if (uri != null) {
+            val exportProject = StoryProject(
+                idea = idea, author = author, age = age, format = format, length = length,
+                isSeries = isSeries, narration = narration, narrator = narrator, speed = speed,
+                genres = selectedGenres.toList(), title = storyTitle, storyText = storyText,
+                coverImageUri = coverImageUri, coverStyle = coverStyle
+            )
+            scope.launch {
+                saveStatus = "جاري تجهيز ملف PDF..."
+                try {
+                    withContext(Dispatchers.IO) { PdfExporter.write(context, uri, exportProject, chapters) }
+                    saveStatus = "تم تصدير ملف PDF بنجاح"
+                } catch (error: Exception) {
+                    saveStatus = "تعذر تصدير PDF: ${error.localizedMessage ?: "خطأ غير معروف"}"
+                }
+            }
+        }
+    }
     val coverPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             try { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { }
@@ -276,6 +295,19 @@ private fun StorySetupScreen() {
         }
         ChoiceField("نمط الغلاف", coverStyle, listOf("Classic", "Fantasy", "Adventure", "Mystery")) { coverStyle = it }
         CoverPreview(title = storyTitle, author = author, imageUri = coverImageUri, style = coverStyle)
+
+        SectionTitle("تصدير القصة")
+        Text("يمكنك حفظ الغلاف والقصة والفصول في ملف PDF واحد على جهازك.")
+        OutlinedButton(
+            onClick = {
+                val fileName = (storyTitle.ifBlank { "My-Story" })
+                    .replace(Regex("[^A-Za-z0-9_-]"), "_") + ".pdf"
+                pdfExporter.launch(fileName)
+            },
+            modifier = Modifier.fillMaxWidth(),
+            enabled = currentId != null && (storyText.isNotBlank() || chapters.isNotEmpty())
+        ) { Text("تصدير PDF") }
+        if (currentId == null) Text("احفظ المشروع أولًا لتفعيل التصدير.")
 
         SectionTitle("محرر القصة")
         Text("اكتب أو الصق نص القصة باللغة الإنجليزية. المحرر يحفظ النص تلقائيًا؛ إنشاء النص بالذكاء الاصطناعي لم يُفعّل بعد.")
