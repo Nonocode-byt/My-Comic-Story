@@ -110,6 +110,7 @@ private fun StorySetupScreen() {
     var currentId by remember { mutableStateOf<Long?>(null) }
     var projects by remember { mutableStateOf(emptyList<StoryProject>()) }
     var saveStatus by remember { mutableStateOf("الحفظ المحلي مفعّل") }
+    var validationReport by remember { mutableStateOf<StoryValidationReport?>(null) }
     var watermarkEnabled by remember { mutableStateOf(preferences.getBoolean("watermark_enabled", true)) }
     var watermarkPosition by remember { mutableStateOf(preferences.getString("watermark_position", "أسفل اليمين") ?: "أسفل اليمين") }
     var watermarkSize by remember { mutableStateOf(preferences.getString("watermark_size", "متوسط") ?: "متوسط") }
@@ -487,6 +488,32 @@ private fun StorySetupScreen() {
             ChoiceField("نوع الصوت", narrator, listOf("صوت رجل", "صوت امرأة")) { narrator = it }
             ChoiceField("سرعة القراءة", speed, listOf("بطيئة", "عادي", "سريعة")) { speed = it }
             Text("توافر الأصوات وتصدير ملف صوتي يعتمد على محرك النطق المثبت على الجهاز.")
+        }
+
+        Button(
+            onClick = {
+                validationReport = StoryValidator.validate(storyTitle, storyText, chapters, characters)
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("فحص جودة القصة الآن")
+        }
+        validationReport?.let { report ->
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("نتيجة الفحص الأولي", fontWeight = FontWeight.Bold)
+                    Text("عدد الكلمات: " + report.wordCount)
+                    Text("مشكلات تحتاج إصلاح: " + report.blockerCount)
+                    Text("ملاحظات للمراجعة: " + report.warningCount)
+                    report.issues.forEach { issue ->
+                        Text("[" + issue.severity.label + "] " + issue.category + ": " + issue.message)
+                        if (issue.suggestion.isNotBlank()) {
+                            Text("الاقتراح: " + issue.suggestion, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    Text("مهم: ده فحص محلي أولي، مش بديل عن التدقيق الأدبي واللغوي النهائي أو فحص التشابه العالمي.")
+                }
+            }
         }
 
         Card(modifier = Modifier.fillMaxWidth()) {
