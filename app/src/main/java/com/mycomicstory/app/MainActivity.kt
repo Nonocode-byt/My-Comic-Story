@@ -79,6 +79,8 @@ private fun StorySetupScreen() {
     var idea by remember { mutableStateOf("") }
     var storyTitle by remember { mutableStateOf("") }
     var storyText by remember { mutableStateOf("") }
+    var chapters by remember { mutableStateOf(listOf<StoryChapter>()) }
+    var characters by remember { mutableStateOf(listOf<StoryCharacter>()) }
     var author by remember { mutableStateOf(preferences.getString("default_author", "") ?: "") }
     var age by remember { mutableStateOf("9–12 سنة") }
     var format by remember { mutableStateOf("قصة مصوّرة") }
@@ -100,6 +102,22 @@ private fun StorySetupScreen() {
 
     LaunchedEffect(Unit) {
         projects = withContext(Dispatchers.IO) { database.getAll() }
+    }
+    LaunchedEffect(currentId, chapters) {
+        val projectId = currentId
+        if (projectId != null) {
+            delay(600)
+            withContext(Dispatchers.IO) { database.replaceChapters(projectId, chapters) }
+            saveStatus = "تم حفظ الفصول تلقائيًا"
+        }
+    }
+    LaunchedEffect(currentId, characters) {
+        val projectId = currentId
+        if (projectId != null) {
+            delay(600)
+            withContext(Dispatchers.IO) { database.replaceCharacters(projectId, characters) }
+            saveStatus = "تم حفظ الشخصيات تلقائيًا"
+        }
     }
     LaunchedEffect(author) {
         preferences.edit().putString("default_author", author).apply()
@@ -128,6 +146,8 @@ private fun StorySetupScreen() {
         idea = ""
         storyTitle = ""
         storyText = ""
+        chapters = emptyList()
+        characters = emptyList()
         age = "9–12 سنة"
         format = "قصة مصوّرة"
         length = "متوسطة"
@@ -140,6 +160,8 @@ private fun StorySetupScreen() {
     }
 
     fun openProject(project: StoryProject) {
+        chapters = database.getChapters(project.id)
+        characters = database.getCharacters(project.id)
         currentId = project.id
         idea = project.idea
         storyTitle = project.title
@@ -233,6 +255,76 @@ private fun StorySetupScreen() {
             label = { Text("Story manuscript (English)") },
             supportingText = { Text("النص محفوظ داخل المشروع ويمكنك الرجوع إليه من مكتبة القصص.") }
         )
+
+        SectionTitle("الفصول")
+        Text("قسّم الرواية إلى فصول مستقلة. كل فصل يُحفظ تلقائيًا داخل المشروع.")
+        chapters.forEachIndexed { index, chapter ->
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = chapter.title,
+                        onValueChange = { value ->
+                            chapters = chapters.toMutableList().also { it[index] = it[index].copy(title = value) }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("عنوان الفصل ${index + 1} (English)") }
+                    )
+                    OutlinedTextField(
+                        value = chapter.content,
+                        onValueChange = { value ->
+                            chapters = chapters.toMutableList().also { it[index] = it[index].copy(content = value) }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        minLines = 5,
+                        label = { Text("Chapter text (English)") }
+                    )
+                    TextButton(onClick = { chapters = chapters.filterIndexed { i, _ -> i != index } }) {
+                        Text("حذف الفصل")
+                    }
+                }
+            }
+        }
+        OutlinedButton(
+            onClick = { chapters = chapters + StoryChapter(projectId = currentId ?: 0L, title = "Chapter ${chapters.size + 1}", content = "", position = chapters.size) },
+            modifier = Modifier.fillMaxWidth(),
+            enabled = currentId != null
+        ) { Text("إضافة فصل") }
+        if (currentId == null) Text("احفظ فكرة القصة واسم المؤلف أولًا لإضافة الفصول.")
+
+        SectionTitle("الشخصيات")
+        Text("سجّل أسماء الشخصيات ووصفها للحفاظ على ثباتها أثناء كتابة القصة.")
+        characters.forEachIndexed { index, character ->
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = character.name,
+                        onValueChange = { value ->
+                            characters = characters.toMutableList().also { it[index] = it[index].copy(name = value) }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Character name (English)") }
+                    )
+                    OutlinedTextField(
+                        value = character.description,
+                        onValueChange = { value ->
+                            characters = characters.toMutableList().also { it[index] = it[index].copy(description = value) }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        minLines = 3,
+                        label = { Text("Character description (English)") }
+                    )
+                    TextButton(onClick = { characters = characters.filterIndexed { i, _ -> i != index } }) {
+                        Text("حذف الشخصية")
+                    }
+                }
+            }
+        }
+        OutlinedButton(
+            onClick = { characters = characters + StoryCharacter(projectId = currentId ?: 0L, name = "", description = "") },
+            modifier = Modifier.fillMaxWidth(),
+            enabled = currentId != null
+        ) { Text("إضافة شخصية") }
+        if (currentId == null) Text("احفظ المشروع أولًا لتفعيل سجل الشخصيات والفصول.")
 
         SectionTitle("إعدادات الإنشاء")
         ChoiceField("الفئة العمرية", age, listOf("3–5 سنوات", "6–8 سنوات", "9–12 سنة", "13–17 سنة", "18 سنة فأكثر")) { age = it }
