@@ -108,6 +108,10 @@ private fun StorySetupScreen() {
     var currentId by remember { mutableStateOf<Long?>(null) }
     var projects by remember { mutableStateOf(emptyList<StoryProject>()) }
     var saveStatus by remember { mutableStateOf("الحفظ المحلي مفعّل") }
+    var watermarkEnabled by remember { mutableStateOf(preferences.getBoolean("watermark_enabled", true)) }
+    var watermarkPosition by remember { mutableStateOf(preferences.getString("watermark_position", "أسفل اليمين") ?: "أسفل اليمين") }
+    var watermarkSize by remember { mutableStateOf(preferences.getString("watermark_size", "متوسط") ?: "متوسط") }
+    var watermarkOpacity by remember { mutableStateOf(preferences.getString("watermark_opacity", "40%") ?: "40%") }
 
     val pdfExporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
         if (uri != null) {
@@ -120,7 +124,7 @@ private fun StorySetupScreen() {
             scope.launch {
                 saveStatus = "جاري تجهيز ملف PDF..."
                 try {
-                    withContext(Dispatchers.IO) { PdfExporter.write(context, uri, exportProject, chapters) }
+                    withContext(Dispatchers.IO) { PdfExporter.write(context, uri, exportProject, chapters, watermarkEnabled, watermarkPosition, watermarkSize, watermarkOpacity.removeSuffix("%").toIntOrNull() ?: 40) }
                     saveStatus = "تم تصدير ملف PDF بنجاح"
                 } catch (error: Exception) {
                     saveStatus = "تعذر تصدير PDF: ${error.localizedMessage ?: "خطأ غير معروف"}"
@@ -156,6 +160,9 @@ private fun StorySetupScreen() {
     }
     LaunchedEffect(author) {
         preferences.edit().putString("default_author", author).apply()
+    }
+    LaunchedEffect(watermarkEnabled, watermarkPosition, watermarkSize, watermarkOpacity) {
+        preferences.edit().putBoolean("watermark_enabled", watermarkEnabled).putString("watermark_position", watermarkPosition).putString("watermark_size", watermarkSize).putString("watermark_opacity", watermarkOpacity).apply()
     }
 
     LaunchedEffect(idea, storyTitle, storyText, coverImageUri, coverStyle, author, age, format, length, isSeries, narration, narrator, speed, selectedGenres, currentId) {
@@ -296,6 +303,19 @@ private fun StorySetupScreen() {
         }
         ChoiceField("نمط الغلاف", coverStyle, listOf("Classic", "Fantasy", "Adventure", "Mystery")) { coverStyle = it }
         CoverPreview(title = storyTitle, author = author, imageUri = coverImageUri, style = coverStyle)
+
+        SectionTitle("العلامة المائية باسم المؤلف")
+        Text("تظهر العلامة المائية داخل صفحات ملف PDF، ويمكنك التحكم في شكلها.")
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("تفعيل العلامة المائية")
+            Switch(checked = watermarkEnabled, onCheckedChange = { watermarkEnabled = it })
+        }
+        if (watermarkEnabled) {
+            ChoiceField("مكان العلامة", watermarkPosition, listOf("أسفل اليمين", "أسفل اليسار", "أعلى اليمين", "أعلى اليسار")) { watermarkPosition = it }
+            ChoiceField("حجم العلامة", watermarkSize, listOf("صغير", "متوسط", "كبير")) { watermarkSize = it }
+            ChoiceField("شفافية العلامة", watermarkOpacity, listOf("20%", "40%", "60%", "80%")) { watermarkOpacity = it }
+            Text("النص المستخدم: " + author.ifBlank { "اسم المؤلف" })
+        }
 
         SectionTitle("تصدير القصة")
         Text("يمكنك حفظ الغلاف والقصة والفصول في ملف PDF واحد على جهازك.")
