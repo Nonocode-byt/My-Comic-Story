@@ -19,8 +19,9 @@ This file is the single source of truth for release readiness. Update it wheneve
 - [x] Configure Dependabot weekly updates for Gradle and GitHub Actions.
 - [x] Add Gradle dependency graph submission to GitHub for dependency insights and Dependabot vulnerability alerts.
 - [ ] Review Detekt findings, establish a baseline, and switch it to blocking mode after existing findings are addressed.
-- [ ] Verify the final workflow conclusion is `success` after cleanup steps finish.
-- [ ] Verify CodeQL analysis and dependency graph submission complete successfully in GitHub.
+- [x] Verify the Android build and CodeQL workflow completed successfully for commit `7a7031a1c6bb3b96ec13417b3d799ad0780e68f5`.
+- [x] Verify Gradle dependency graph submission completed successfully on retry after the repository setting was enabled.
+- [ ] Verify the latest EPUB changes through the newly triggered CI runs.
 
 ## 2. Implemented foundation (not yet device-verified)
 
@@ -45,7 +46,7 @@ This file is the single source of truth for release readiness. Update it wheneve
 - [x] Add per-chapter prompt preparation in the editor, including prior/future chapter context and a copy action; this is not an AI generation integration.
 - [ ] Verify outline editing and autosave on a physical Android device.
 - [ ] Connect real chapter-by-chapter drafting with user approval through a verified free provider or documented offline workflow.
-- [ ] Implement series bible and continuity tracking across installments.
+- [x] Implement a user-maintained Series Bible stored locally and injected into chapter-drafting prompts; semantic continuity checks remain unimplemented.
 - [x] Expand local chapter repetition, placeholder, outline-status, and basic formatting checks with focused unit tests.
 - [ ] Expand grammar, semantic continuity, plot-logic, and character checks; these require stronger language analysis than simple local patterns.
 - [ ] Add final proofreading and human-review workflow.
@@ -55,7 +56,8 @@ This file is the single source of truth for release readiness. Update it wheneve
 
 - [x] Initial PDF export foundation.
 - [ ] Validate PDF layout, page breaks, cover, watermark, fonts, and long manuscripts.
-- [ ] Implement and validate EPUB export.
+- [x] Implement initial EPUB 3 reflowable ebook export with navigation, metadata, manuscript, chapter documents, and optional embedded cover.
+- [ ] Validate EPUB package structure and rendering in multiple ebook readers; verify cover and long-manuscript behavior.
 - [ ] Implement and validate DOCX export.
 - [ ] Validate age-appropriate content and metadata for the selected audience.
 - [ ] Add Amazon KDP preflight guidance and verify current formatting requirements before release.
@@ -82,7 +84,7 @@ A release is **READY** only when all required items in sections 1, 4, and 5 are 
 1. Finish and verify the current story-generation workflow; prompt preparation is not AI story generation.
 2. Extend automated tests for StoryValidator and verify chapter prompt/editor behavior in CI.
 3. Perform physical-device testing; no device test is claimed yet.
-4. Implement and validate EPUB/DOCX and the remaining publishing workflow.
+4. Validate EPUB output in real readers, implement DOCX, and complete the remaining publishing workflow.
 
 ### Verification log
 
@@ -95,3 +97,6 @@ A release is **READY** only when all required items in sections 1, 4, and 5 are 
 | 2026-11-28 | Chapter-level StoryValidator + editor integration | Implemented and pushed; CI verification pending. |
 | 2026-11-28 | GitHub quality/security tooling | Added Dependabot, CodeQL, Detekt, Android Lint, and Gradle dependency graph submission; CI verification pending. |
 | 2026-11-28 | ChapterDraftPromptBuilder test | Corrected a case-sensitive expectation identified by CI; verification pending. |
+
+| 2026-11-28 | Dependency graph retry [run 46113474246](https://github.com/Nonocode-byt/My-Comic-Story/actions/runs/46113474246) | Successful after the repository Dependency Graph setting was enabled. |
+| 2026-11-28 | EPUB 3 export | Added reflowable EPUB packaging, navigation, metadata, chapter files, optional embedded cover, and an editor export action. Automated CI verification pending; reader/device validation not performed. |
