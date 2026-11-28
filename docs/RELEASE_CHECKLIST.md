@@ -25,6 +25,7 @@ This file is the single source of truth for release readiness. Update it wheneve
 - [x] PDF export and configurable author watermark foundation.
 - [x] External folder selection and story-file organization foundation.
 - [x] Local StoryValidator with initial unit tests.
+- [x] Chapter-level local validation connected to the chapter editor: empty drafts, outline-only content, repeated paragraphs/sentences, repeated paragraphs from earlier chapters, placeholders, basic spacing/punctuation, and word count. Results are explicitly heuristic, not semantic proof.
 - [x] StoryPromptBuilder for preparing an English story-generation prompt; this prepares instructions but does not generate story text.
 - [x] Deterministic editable chapter-outline scaffold for short, medium, and long projects, carrying the premise, target age, genres, character names, comic/prose format, and series installment context. This is a template-based planning aid, not AI-generated prose.
 - [ ] Verify each listed feature on a physical Android device and record device/OS/results.
@@ -39,7 +40,8 @@ This file is the single source of truth for release readiness. Update it wheneve
 - [ ] Verify outline editing and autosave on a physical Android device.
 - [ ] Connect real chapter-by-chapter drafting with user approval through a verified free provider or documented offline workflow.
 - [ ] Implement series bible and continuity tracking across installments.
-- [ ] Expand grammar, repetition, consistency, plot-logic, and character checks.
+- [x] Expand local chapter repetition, placeholder, outline-status, and basic formatting checks with focused unit tests.
+- [ ] Expand grammar, semantic continuity, plot-logic, and character checks; these require stronger language analysis than simple local patterns.
 - [ ] Add final proofreading and human-review workflow.
 - [ ] Never label heuristic checks as proof of global originality or guaranteed publication quality.
 
@@ -83,3 +85,5 @@ A release is **READY** only when all required items in sections 1, 4, and 5 are 
 | 2026-11-28 | Workflow run [46111879412](https://github.com/Nonocode-byt/My-Comic-Story/actions/runs/46111879412) | Unit tests, debug APK assembly, and artifact upload succeeded; final workflow cleanup was still running when checked. |
 
 | 2026-11-28 | ChapterDraftPromptBuilder + editor integration | Implemented and pushed; CI verification pending. |
+
+| 2026-11-28 | Chapter-level StoryValidator + editor integration | Implemented and pushed; CI verification pending. |
