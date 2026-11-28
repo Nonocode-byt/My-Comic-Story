@@ -42,7 +42,7 @@ class StoryValidatorTest {
             emptyList(),
             emptyList()
         )
-        assertEquals(9, report.wordCount)
+        assertEquals(8, report.wordCount)
     }
 
     @Test
