@@ -96,6 +96,7 @@ private fun StorySetupScreen() {
     }
     var chapters by remember { mutableStateOf(listOf<StoryChapter>()) }
     var characters by remember { mutableStateOf(listOf<StoryCharacter>()) }
+    var seriesBible by remember { mutableStateOf(SeriesBible()) }
     var author by remember { mutableStateOf(preferences.getString("default_author", "") ?: "") }
     var age by remember { mutableStateOf("9–12 سنة") }
     var format by remember { mutableStateOf("قصة مصوّرة") }
@@ -152,6 +153,14 @@ private fun StorySetupScreen() {
             saveStatus = "تم حفظ الفصول تلقائيًا"
         }
     }
+    LaunchedEffect(currentId, seriesBible) {
+        val projectId = currentId
+        if (projectId != null) {
+            delay(600)
+            withContext(Dispatchers.IO) { database.saveSeriesBible(projectId, seriesBible) }
+            saveStatus = "تم حفظ Series Bible تلقائيًا"
+        }
+    }
     LaunchedEffect(currentId, characters) {
         val projectId = currentId
         if (projectId != null) {
@@ -201,6 +210,7 @@ private fun StorySetupScreen() {
         coverStyle = "Classic"
         chapters = emptyList()
         characters = emptyList()
+        seriesBible = SeriesBible()
         age = "9–12 سنة"
         format = "قصة مصوّرة"
         length = "متوسطة"
@@ -215,6 +225,7 @@ private fun StorySetupScreen() {
     fun openProject(project: StoryProject) {
         chapters = database.getChapters(project.id)
         characters = database.getCharacters(project.id)
+        seriesBible = database.getSeriesBible(project.id)
         currentId = project.id
         idea = project.idea
         storyTitle = project.title
@@ -442,7 +453,8 @@ private fun StorySetupScreen() {
                                 isSeries = isSeries,
                                 seriesPart = seriesPart,
                                 characters = characters,
-                                existingManuscript = storyText
+                                existingManuscript = storyText,
+                                seriesBible = if (isSeries) seriesBible else null
                             )
                             saveStatus = "تم تجهيز Prompt للفصل ${index + 1} — لم يتم توليد النص داخل التطبيق"
                         },
@@ -538,6 +550,54 @@ private fun StorySetupScreen() {
             enabled = currentId != null
         ) { Text("إضافة شخصية") }
         if (currentId == null) Text("احفظ المشروع أولًا لتفعيل سجل الشخصيات والفصول.")
+
+        if (isSeries) {
+            SectionTitle("Series Bible — مرجع استمرارية السلسلة")
+            Text("سجّل الحقائق المعتمدة بنفسك. التطبيق يحفظها محليًا ويضيفها كسياق مرجعي عند تجهيز Prompt كل فصل؛ لا ينشئ حقائق تلقائيًا ولا يفحص التناقضات الدلالية.")
+            OutlinedTextField(
+                value = seriesBible.worldSetting,
+                onValueChange = { seriesBible = seriesBible.copy(worldSetting = it) },
+                modifier = Modifier.fillMaxWidth(), minLines = 3,
+                label = { Text("العالم والمكان (World setting)") }
+            )
+            OutlinedTextField(
+                value = seriesBible.worldRules,
+                onValueChange = { seriesBible = seriesBible.copy(worldRules = it) },
+                modifier = Modifier.fillMaxWidth(), minLines = 3,
+                label = { Text("قواعد العالم والحدود (World rules)") }
+            )
+            OutlinedTextField(
+                value = seriesBible.timeline,
+                onValueChange = { seriesBible = seriesBible.copy(timeline = it) },
+                modifier = Modifier.fillMaxWidth(), minLines = 3,
+                label = { Text("الخط الزمني (Timeline)") }
+            )
+            OutlinedTextField(
+                value = seriesBible.characterRelationships,
+                onValueChange = { seriesBible = seriesBible.copy(characterRelationships = it) },
+                modifier = Modifier.fillMaxWidth(), minLines = 3,
+                label = { Text("العلاقات بين الشخصيات (Relationships)") }
+            )
+            OutlinedTextField(
+                value = seriesBible.establishedEvents,
+                onValueChange = { seriesBible = seriesBible.copy(establishedEvents = it) },
+                modifier = Modifier.fillMaxWidth(), minLines = 3,
+                label = { Text("الأحداث والحقائق الثابتة (Established events)") }
+            )
+            OutlinedTextField(
+                value = seriesBible.unresolvedThreads,
+                onValueChange = { seriesBible = seriesBible.copy(unresolvedThreads = it) },
+                modifier = Modifier.fillMaxWidth(), minLines = 3,
+                label = { Text("الألغاز والخيوط المفتوحة (Unresolved threads)") }
+            )
+            OutlinedTextField(
+                value = seriesBible.terminology,
+                onValueChange = { seriesBible = seriesBible.copy(terminology = it) },
+                modifier = Modifier.fillMaxWidth(), minLines = 3,
+                label = { Text("المصطلحات والأسماء الموحدة (Terminology)") }
+            )
+            if (currentId == null) Text("احفظ المشروع أولًا لتفعيل الحفظ التلقائي لمرجع السلسلة.")
+        }
 
         SectionTitle("إعدادات الإنشاء")
         ChoiceField("الفئة العمرية", age, listOf("3–5 سنوات", "6–8 سنوات", "9–12 سنة", "13–17 سنة", "18 سنة فأكثر")) { age = it }
