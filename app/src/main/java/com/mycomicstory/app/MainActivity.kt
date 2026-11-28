@@ -398,7 +398,7 @@ private fun StorySetupScreen() {
                 saveStatus = "تم إنشاء مخطط فصول مبدئي قابل للتعديل — راجعه قبل كتابة المسودة"
             },
             modifier = Modifier.fillMaxWidth(),
-            enabled = currentId != null && idea.isNotBlank() && chapters.none { it.content.isNotBlank() }
+            enabled = currentId != null && idea.isNotBlank() && chapters.isEmpty()
         ) { Text("إنشاء مخطط فصول مبدئي") }
         if (chapters.isEmpty()) {
             Text("المخطط أداة تنظيم مبدئية بقوالب قابلة للتعديل، وليس نصًا مولّدًا بالذكاء الاصطناعي.")
