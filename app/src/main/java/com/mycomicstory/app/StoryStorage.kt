@@ -21,6 +21,7 @@ data class StoryProject(
     val storyText: String = "",
     val coverImageUri: String = "",
     val coverStyle: String = "Classic",
+    val seriesPart: String = "1",
     val updatedAt: Long = System.currentTimeMillis()
 )
 
@@ -28,7 +29,7 @@ data class StoryChapter(val id: Long = 0, val projectId: Long, val title: String
 data class StoryCharacter(val id: Long = 0, val projectId: Long, val name: String, val description: String)
 
 class StoryDatabase(context: Context) :
-    SQLiteOpenHelper(context, "my_comic_story.db", null, 4) {
+    SQLiteOpenHelper(context, "my_comic_story.db", null, 5) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -40,7 +41,7 @@ class StoryDatabase(context: Context) :
                 narration INTEGER NOT NULL, narrator TEXT NOT NULL, speed TEXT NOT NULL,
                 genres TEXT NOT NULL, title TEXT NOT NULL DEFAULT '',
                 story_text TEXT NOT NULL DEFAULT '', cover_image_uri TEXT NOT NULL DEFAULT '',
-                cover_style TEXT NOT NULL DEFAULT 'Classic', updated_at INTEGER NOT NULL
+                cover_style TEXT NOT NULL DEFAULT 'Classic', series_part TEXT NOT NULL DEFAULT '1', updated_at INTEGER NOT NULL
             )
             """.trimIndent()
         )
@@ -83,6 +84,7 @@ class StoryDatabase(context: Context) :
             db.execSQL("ALTER TABLE stories ADD COLUMN cover_image_uri TEXT NOT NULL DEFAULT ''")
             db.execSQL("ALTER TABLE stories ADD COLUMN cover_style TEXT NOT NULL DEFAULT 'Classic'")
         }
+        if (oldVersion < 5) db.execSQL("ALTER TABLE stories ADD COLUMN series_part TEXT NOT NULL DEFAULT '1'")
     }
 
     fun save(project: StoryProject, projectId: Long?): Long {
@@ -95,6 +97,7 @@ class StoryDatabase(context: Context) :
             put("genres", project.genres.joinToString("\u001F"))
             put("title", project.title); put("story_text", project.storyText)
             put("cover_image_uri", project.coverImageUri); put("cover_style", project.coverStyle)
+            put("series_part", project.seriesPart)
             put("updated_at", System.currentTimeMillis())
         }
         if (projectId != null && projectId > 0) {
@@ -124,6 +127,7 @@ class StoryDatabase(context: Context) :
                     storyText = cursor.getString(cursor.getColumnIndexOrThrow("story_text")) ?: "",
                     coverImageUri = cursor.getString(cursor.getColumnIndexOrThrow("cover_image_uri")) ?: "",
                     coverStyle = cursor.getString(cursor.getColumnIndexOrThrow("cover_style")) ?: "Classic",
+                    seriesPart = cursor.getString(cursor.getColumnIndexOrThrow("series_part")) ?: "1",
                     updatedAt = cursor.getLong(cursor.getColumnIndexOrThrow("updated_at"))
                 )
             }
