@@ -57,7 +57,7 @@ object PdfExporter {
             val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = android.graphics.Color.GRAY
                 alpha = watermarkOpacity.coerceIn(10, 90) * 255 / 100
-                textSize = textSize
+                this.textSize = textSize
                 typeface = Typeface.create("sans-serif", Typeface.BOLD)
             }
             val label = project.author
