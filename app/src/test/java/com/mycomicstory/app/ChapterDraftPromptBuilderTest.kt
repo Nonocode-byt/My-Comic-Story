@@ -19,7 +19,7 @@ class ChapterDraftPromptBuilderTest {
         assertTrue(prompt.contains("Title: The Locked Room"))
         assertTrue(prompt.contains("Nora finds a coded signal."))
         assertTrue(prompt.contains("The Answer"))
-        assertTrue(prompt.contains("Do not draft these"))
+        assertTrue(prompt.contains("DO NOT DRAFT THESE"))
         assertTrue(prompt.contains("Draft this chapter only"))
     }
 
