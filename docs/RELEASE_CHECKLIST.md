@@ -58,7 +58,8 @@ This file is the single source of truth for release readiness. Update it wheneve
 - [ ] Validate PDF layout, page breaks, cover, watermark, fonts, and long manuscripts.
 - [x] Implement initial EPUB 3 reflowable ebook export with navigation, metadata, manuscript, chapter documents, and optional embedded cover.
 - [ ] Validate EPUB package structure and rendering in multiple ebook readers; verify cover and long-manuscript behavior.
-- [ ] Implement and validate DOCX export.
+- [x] Implement initial editable DOCX export with WordprocessingML package, title/author, manuscript, chapter headings, and unit tests.
+- [ ] Validate DOCX opening, page layout, and long-manuscript behavior in Microsoft Word and LibreOffice; physical-device export validation remains pending.
 - [ ] Validate age-appropriate content and metadata for the selected audience.
 - [ ] Add Amazon KDP preflight guidance and verify current formatting requirements before release.
 - [ ] Test exported files in appropriate readers/viewers and inspect sample pages.
@@ -84,7 +85,7 @@ A release is **READY** only when all required items in sections 1, 4, and 5 are 
 1. Finish and verify the current story-generation workflow; prompt preparation is not AI story generation.
 2. Extend automated tests for StoryValidator and verify chapter prompt/editor behavior in CI.
 3. Perform physical-device testing; no device test is claimed yet.
-4. Validate EPUB output in real readers, implement DOCX, and complete the remaining publishing workflow.
+4. Validate EPUB and DOCX output in real readers/editors and complete the remaining publishing workflow.
 
 ### Verification log
 
@@ -100,3 +101,6 @@ A release is **READY** only when all required items in sections 1, 4, and 5 are 
 
 | 2026-11-28 | Dependency graph retry [run 46113474246](https://github.com/Nonocode-byt/My-Comic-Story/actions/runs/46113474246) | Successful after the repository Dependency Graph setting was enabled. |
 | 2026-11-28 | EPUB 3 export | Added reflowable EPUB packaging, navigation, metadata, chapter files, optional embedded cover, and an editor export action. Automated CI verification pending; reader/device validation not performed. |
+
+| 2026-11-28 | DOCX export | Added editable WordprocessingML package, editor export action, folder destination, and unit tests. Automated CI and real-editor validation pending. |
+| 2026-11-28 | EPUB cover correction | Fixed the embedded cover page to reference the actual image extension. Automated CI verification pending. |
