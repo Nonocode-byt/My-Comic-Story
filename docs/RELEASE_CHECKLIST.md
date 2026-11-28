@@ -11,7 +11,8 @@ This file is the single source of truth for release readiness. Update it wheneve
 - [x] CI uploads the debug APK and fails if the APK artifact is missing.
 - [x] CI uses limited repository permissions, a job timeout, and concurrency control.
 - [x] Latest verified run for the hardened workflow: [run 46111879412](https://github.com/Nonocode-byt/My-Comic-Story/actions/runs/46111879412). Unit tests, APK assembly, and artifact upload succeeded. GitHub's final cleanup state was still in progress at the time of verification.
-- [x] Add focused StoryPromptBuilder tests for comic formatting, series continuity, character/chapter references, defaults, and reference-data boundaries; continue adding tests as core logic expands.
+- [x] Add focused StoryPromptBuilder tests for comic formatting, series continuity, character/chapter references, defaults, and reference-data boundaries.
+- [x] Add ChapterDraftPromptBuilder with tests for single-chapter focus, previous/future chapter context, character references, series continuity, and comic-panel output. The prompt is connected to each chapter editor; it prepares text for an external writing tool and does not generate prose.
 - [ ] Add static analysis / lint checks and make failures block release.
 - [ ] Verify the final workflow conclusion is `success` after cleanup steps finish.
 
@@ -34,6 +35,7 @@ This file is the single source of truth for release readiness. Update it wheneve
 - [ ] Connect a real story-generation provider or clearly scoped offline generation workflow.
 - [ ] Confirm provider pricing/free-tier limits, terms, privacy, and data handling before integration.
 - [x] Add a local outline-first scaffold and chapter editing flow; automated tests cover structure and context.
+- [x] Add per-chapter prompt preparation in the editor, including prior/future chapter context and a copy action; this is not an AI generation integration.
 - [ ] Verify outline editing and autosave on a physical Android device.
 - [ ] Connect real chapter-by-chapter drafting with user approval through a verified free provider or documented offline workflow.
 - [ ] Implement series bible and continuity tracking across installments.
@@ -70,7 +72,7 @@ A release is **READY** only when all required items in sections 1, 4, and 5 are 
 ### Current blockers / next actions
 
 1. Finish and verify the current story-generation workflow; prompt preparation is not AI story generation.
-2. Add automated tests for StoryPromptBuilder and extend StoryValidator coverage.
+2. Extend automated tests for StoryValidator and verify chapter prompt/editor behavior in CI.
 3. Perform physical-device testing; no device test is claimed yet.
 4. Implement and validate EPUB/DOCX and the remaining publishing workflow.
 
@@ -79,3 +81,5 @@ A release is **READY** only when all required items in sections 1, 4, and 5 are 
 | Date (UTC) | Commit / run | Result |
 |---|---|---|
 | 2026-11-28 | Workflow run [46111879412](https://github.com/Nonocode-byt/My-Comic-Story/actions/runs/46111879412) | Unit tests, debug APK assembly, and artifact upload succeeded; final workflow cleanup was still running when checked. |
+
+| 2026-11-28 | ChapterDraftPromptBuilder + editor integration | Implemented and pushed; CI verification pending. |
