@@ -24,7 +24,8 @@ This file is the single source of truth for release readiness. Update it wheneve
 - [x] PDF export and configurable author watermark foundation.
 - [x] External folder selection and story-file organization foundation.
 - [x] Local StoryValidator with initial unit tests.
-- [x] StoryPromptBuilder for preparing an English story-generation prompt.
+- [x] StoryPromptBuilder for preparing an English story-generation prompt; this prepares instructions but does not generate story text.
+- [x] Deterministic editable chapter-outline scaffold for short, medium, and long projects, carrying the premise, target age, genres, character names, comic/prose format, and series installment context. This is a template-based planning aid, not AI-generated prose.
 - [ ] Verify each listed feature on a physical Android device and record device/OS/results.
 
 ## 3. Story creation and editorial quality
@@ -32,7 +33,9 @@ This file is the single source of truth for release readiness. Update it wheneve
 - [x] Build a structured English prompt from story settings, genres, characters, chapters, and existing manuscript.
 - [ ] Connect a real story-generation provider or clearly scoped offline generation workflow.
 - [ ] Confirm provider pricing/free-tier limits, terms, privacy, and data handling before integration.
-- [ ] Implement outline-first and chapter-by-chapter drafting with user approval.
+- [x] Add a local outline-first scaffold and chapter editing flow; automated tests cover structure and context.
+- [ ] Verify outline editing and autosave on a physical Android device.
+- [ ] Connect real chapter-by-chapter drafting with user approval through a verified free provider or documented offline workflow.
 - [ ] Implement series bible and continuity tracking across installments.
 - [ ] Expand grammar, repetition, consistency, plot-logic, and character checks.
 - [ ] Add final proofreading and human-review workflow.
