@@ -13,8 +13,14 @@ This file is the single source of truth for release readiness. Update it wheneve
 - [x] Latest verified run for the hardened workflow: [run 46111879412](https://github.com/Nonocode-byt/My-Comic-Story/actions/runs/46111879412). Unit tests, APK assembly, and artifact upload succeeded. GitHub's final cleanup state was still in progress at the time of verification.
 - [x] Add focused StoryPromptBuilder tests for comic formatting, series continuity, character/chapter references, defaults, and reference-data boundaries.
 - [x] Add ChapterDraftPromptBuilder with tests for single-chapter focus, previous/future chapter context, character references, series continuity, and comic-panel output. The prompt is connected to each chapter editor; it prepares text for an external writing tool and does not generate prose.
-- [ ] Add static analysis / lint checks and make failures block release.
+- [x] Add Detekt Kotlin static-analysis reporting to CI; initially report-only while the current codebase is baselined.
+- [x] Add Android Lint to CI; lint errors fail the workflow.
+- [x] Add CodeQL Java/Kotlin security analysis on pushes, pull requests, and weekly schedule.
+- [x] Configure Dependabot weekly updates for Gradle and GitHub Actions.
+- [x] Add Gradle dependency graph submission to GitHub for dependency insights and Dependabot vulnerability alerts.
+- [ ] Review Detekt findings, establish a baseline, and switch it to blocking mode after existing findings are addressed.
 - [ ] Verify the final workflow conclusion is `success` after cleanup steps finish.
+- [ ] Verify CodeQL analysis and dependency graph submission complete successfully in GitHub.
 
 ## 2. Implemented foundation (not yet device-verified)
 
@@ -87,3 +93,5 @@ A release is **READY** only when all required items in sections 1, 4, and 5 are 
 | 2026-11-28 | ChapterDraftPromptBuilder + editor integration | Implemented and pushed; CI verification pending. |
 
 | 2026-11-28 | Chapter-level StoryValidator + editor integration | Implemented and pushed; CI verification pending. |
+| 2026-11-28 | GitHub quality/security tooling | Added Dependabot, CodeQL, Detekt, Android Lint, and Gradle dependency graph submission; CI verification pending. |
+| 2026-11-28 | ChapterDraftPromptBuilder test | Corrected a case-sensitive expectation identified by CI; verification pending. |
