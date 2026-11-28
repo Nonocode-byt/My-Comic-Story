@@ -11,7 +11,7 @@ This file is the single source of truth for release readiness. Update it wheneve
 - [x] CI uploads the debug APK and fails if the APK artifact is missing.
 - [x] CI uses limited repository permissions, a job timeout, and concurrency control.
 - [x] Latest verified run for the hardened workflow: [run 46111879412](https://github.com/Nonocode-byt/My-Comic-Story/actions/runs/46111879412). Unit tests, APK assembly, and artifact upload succeeded. GitHub's final cleanup state was still in progress at the time of verification.
-- [ ] Add tests for StoryPromptBuilder and all future core business logic.
+- [x] Add focused StoryPromptBuilder tests for comic formatting, series continuity, character/chapter references, defaults, and reference-data boundaries; continue adding tests as core logic expands.
 - [ ] Add static analysis / lint checks and make failures block release.
 - [ ] Verify the final workflow conclusion is `success` after cleanup steps finish.
 
