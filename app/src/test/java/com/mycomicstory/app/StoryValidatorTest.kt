@@ -45,6 +45,28 @@ class StoryValidatorTest {
         assertEquals(8, report.wordCount)
     }
 
+
+    @Test
+    fun storyPromptIncludesAgeGenreAndFormat() {
+        val prompt = StoryPromptBuilder.build(
+            idea = "A child discovers a map",
+            title = "The Hidden Map",
+            age = "9–12 سنة",
+            format = "رواية نصية",
+            length = "متوسطة",
+            genres = listOf("مغامرات", "غموض"),
+            isSeries = false,
+            seriesPart = "1",
+            existingManuscript = "",
+            chapters = emptyList(),
+            characters = emptyList()
+        )
+        assertTrue(prompt.contains("Target age group: 9–12 سنة"))
+        assertTrue(prompt.contains("Genres: مغامرات, غموض"))
+        assertTrue(prompt.contains("publication-quality English"))
+        assertTrue(prompt.contains("The Hidden Map"))
+    }
+
     @Test
     fun emptyChapterIsReported() {
         val report = StoryValidator.validate(
