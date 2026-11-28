@@ -5,6 +5,7 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import android.database.Cursor
 import java.io.IOException
+import java.util.UUID
 
 object StoryFolderStorage {
     private const val APP_FOLDER = "My Comic Story"
@@ -73,37 +74,96 @@ object StoryFolderStorage {
         }
     }
 
-    fun createPdf(context: Context, treeUri: Uri, project: StoryProject): Uri {
+    data class ExportTarget(
+        val parent: Uri,
+        val temporaryUri: Uri,
+        val fileName: String
+    )
+
+    fun createPdf(context: Context, treeUri: Uri, project: StoryProject): ExportTarget =
+        createExportTarget(context, treeUri, project, "pdf", "application/pdf")
+
+    fun createEpub(context: Context, treeUri: Uri, project: StoryProject): ExportTarget =
+        createExportTarget(context, treeUri, project, "epub", "application/epub+zip")
+
+    fun createDocx(context: Context, treeUri: Uri, project: StoryProject): ExportTarget =
+        createExportTarget(
+            context, treeUri, project, "docx",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        )
+
+    private fun createExportTarget(
+        context: Context,
+        treeUri: Uri,
+        project: StoryProject,
+        extension: String,
+        mime: String
+    ): ExportTarget {
         val appRoot = findOrCreateDirectory(context, treeUri, APP_FOLDER)
         val storyName = safeName(project.title.ifBlank { project.idea.take(50) }.ifBlank { "Untitled Story" })
         val storyFolder = findOrCreateDirectory(context, appRoot, storyName)
         val destination = if (project.isSeries) {
             findOrCreateDirectory(context, storyFolder, "Part " + safeName(project.seriesPart.ifBlank { "1" }))
         } else storyFolder
-        val fileName = if (project.isSeries) "Part ${safeName(project.seriesPart)}.pdf" else "Story.pdf"
-        return createOrReplaceFile(context, destination, fileName, "application/pdf")
+        val fileName = if (project.isSeries) {
+            "Part ${safeName(project.seriesPart.ifBlank { "1" })}.$extension"
+        } else "Story.$extension"
+        val temporaryName = ".$fileName.tmp-${UUID.randomUUID()}"
+        val temporaryUri = DocumentsContract.createDocument(context.contentResolver, destination, mime, temporaryName)
+            ?: throw IOException("Unable to create temporary export file")
+        return ExportTarget(destination, temporaryUri, fileName)
     }
 
-    fun createEpub(context: Context, treeUri: Uri, project: StoryProject): Uri {
-        val appRoot = findOrCreateDirectory(context, treeUri, APP_FOLDER)
-        val storyName = safeName(project.title.ifBlank { project.idea.take(50) }.ifBlank { "Untitled Story" })
-        val storyFolder = findOrCreateDirectory(context, appRoot, storyName)
-        val destination = if (project.isSeries) {
-            findOrCreateDirectory(context, storyFolder, "Part " + safeName(project.seriesPart.ifBlank { "1" }))
-        } else storyFolder
-        val fileName = if (project.isSeries) "Part ${safeName(project.seriesPart)}.epub" else "Story.epub"
-        return createOrReplaceFile(context, destination, fileName, "application/epub+zip")
+    /**
+     * Replaces an existing export only after the new temporary file has been
+     * completely written. The old file is renamed to a backup and restored
+     * if publishing the new file fails.
+     */
+    fun commitExport(context: Context, target: ExportTarget) {
+        val resolver = context.contentResolver
+        val oldUri = findDocument(context, target.parent, target.fileName)
+        var backupUri: Uri? = null
+        try {
+            if (oldUri != null) {
+                backupUri = DocumentsContract.renameDocument(
+                    resolver, oldUri, ".${target.fileName}.backup-${UUID.randomUUID()}"
+                ) ?: throw IOException("Unable to protect the previous export")
+            }
+            DocumentsContract.renameDocument(resolver, target.temporaryUri, target.fileName)
+                ?: throw IOException("Unable to publish the new export")
+            backupUri?.let { DocumentsContract.deleteDocument(resolver, it) }
+        } catch (error: Exception) {
+            if (backupUri != null) {
+                try {
+                    val current = findDocument(context, target.parent, target.fileName)
+                    if (current != null) DocumentsContract.deleteDocument(resolver, current)
+                    DocumentsContract.renameDocument(resolver, backupUri, target.fileName)
+                } catch (_: Exception) {
+                    // Keep the backup rather than deleting the only previous copy.
+                }
+            }
+            throw error
+        }
     }
 
-    fun createDocx(context: Context, treeUri: Uri, project: StoryProject): Uri {
-        val appRoot = findOrCreateDirectory(context, treeUri, APP_FOLDER)
-        val storyName = safeName(project.title.ifBlank { project.idea.take(50) }.ifBlank { "Untitled Story" })
-        val storyFolder = findOrCreateDirectory(context, appRoot, storyName)
-        val destination = if (project.isSeries) {
-            findOrCreateDirectory(context, storyFolder, "Part " + safeName(project.seriesPart.ifBlank { "1" }))
-        } else storyFolder
-        val fileName = if (project.isSeries) "Part ${safeName(project.seriesPart)}.docx" else "Story.docx"
-        return createOrReplaceFile(context, destination, fileName, "application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+    private fun findDocument(context: Context, parent: Uri, name: String): Uri? {
+        val resolver = context.contentResolver
+        val parentId = DocumentsContract.getDocumentId(parent)
+        val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(parent, parentId)
+        val projection = arrayOf(
+            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            DocumentsContract.Document.COLUMN_DISPLAY_NAME
+        )
+        resolver.query(childrenUri, projection, null, null, null)?.use { cursor ->
+            val idCol = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+            val nameCol = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+            while (cursor.moveToNext()) {
+                if (cursor.getString(nameCol) == name) {
+                    return DocumentsContract.buildDocumentUriUsingTree(parent, cursor.getString(idCol))
+                }
+            }
+        }
+        return null
     }
 
     private fun deleteObsoleteCoverFiles(context: Context, parent: Uri, keepName: String? = null) {
