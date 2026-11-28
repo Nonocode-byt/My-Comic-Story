@@ -140,7 +140,7 @@ object PdfExporter {
             if (project.storyText.isNotBlank()) drawParagraph(project.storyText, bodyPaint, 17f)
             chapters.forEachIndexed { index, chapter ->
                 y += 18f
-                drawParagraph(chapter.title.ifBlank { "Chapter \${index + 1}" }, headingPaint, 28f)
+                drawParagraph(chapter.title.ifBlank { "Chapter ${index + 1}" }, headingPaint, 28f)
                 if (chapter.content.isNotBlank()) drawParagraph(chapter.content, bodyPaint, 17f)
             }
             applyWatermark(canvas)
