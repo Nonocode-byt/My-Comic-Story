@@ -79,7 +79,7 @@ object StoryOutlineBuilder {
                 projectId = projectId,
                 title = "Chapter ${index + 1}: ${beat.title}",
                 content = "OUTLINE — not finished prose.\n" +
-                    "Story premise: $premise\n" +
+                    "Story title: ${title.trim().ifBlank { "Untitled story" }}\n" +\n                    "Story premise: $premise\n" +
                     "Target audience: $age. Genres: $genreGuide.\n" +
                     "Characters to consider: $cast.\n" +
                     "Chapter purpose: ${beat.purpose}$seriesNote$formatNote\n" +
