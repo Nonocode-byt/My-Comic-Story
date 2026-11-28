@@ -12,7 +12,16 @@ import java.io.IOException
 import kotlin.math.min
 
 object PdfExporter {
-    fun write(context: Context, uri: Uri, project: StoryProject, chapters: List<StoryChapter>) {
+    fun write(
+        context: Context,
+        uri: Uri,
+        project: StoryProject,
+        chapters: List<StoryChapter>,
+        watermarkEnabled: Boolean = true,
+        watermarkPosition: String = "أسفل اليمين",
+        watermarkSize: String = "متوسط",
+        watermarkOpacity: Int = 40
+    ) {
         val document = PdfDocument()
         val pageWidth = 595
         val pageHeight = 842
@@ -38,6 +47,31 @@ object PdfExporter {
             val page = document.startPage(info)
             return page to page.canvas
         }
+        fun applyWatermark(canvas: Canvas) {
+            if (!watermarkEnabled || project.author.isBlank()) return
+            val textSize = when (watermarkSize) {
+                "صغير" -> 12f
+                "كبير" -> 22f
+                else -> 16f
+            }
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = android.graphics.Color.GRAY
+                alpha = watermarkOpacity.coerceIn(10, 90) * 255 / 100
+                textSize = textSize
+                typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            }
+            val label = project.author
+            val pad = 28f
+            val x = when (watermarkPosition) {
+                "أسفل اليسار", "أعلى اليسار" -> pad
+                else -> pageWidth - pad - paint.measureText(label)
+            }.coerceIn(8f, pageWidth - paint.measureText(label) - 8f)
+            val y = when (watermarkPosition) {
+                "أعلى اليمين", "أعلى اليسار" -> pad + textSize
+                else -> pageHeight - pad
+            }
+            canvas.drawText(label, x, y, paint)
+        }
         try {
             val (coverPage, coverCanvas) = newPage()
             coverCanvas.drawColor(android.graphics.Color.rgb(37, 65, 78))
@@ -62,6 +96,7 @@ object PdfExporter {
             drawCentered(coverCanvas, title, pageWidth / 2f, 360f, coverTitle, pageWidth - 90f)
             val authorPaint = smallPaint.apply { color = android.graphics.Color.WHITE; textSize = 18f }
             drawCentered(coverCanvas, "by " + project.author, pageWidth / 2f, 430f, authorPaint, pageWidth - 90f)
+            applyWatermark(coverCanvas)
             document.finishPage(coverPage)
 
             var pagePair = newPage()
@@ -69,6 +104,7 @@ object PdfExporter {
             var canvas = pagePair.second
             var y = 64f
             fun finishAndContinue() {
+                applyWatermark(canvas)
                 document.finishPage(page)
                 pagePair = newPage()
                 page = pagePair.first
@@ -104,9 +140,10 @@ object PdfExporter {
             if (project.storyText.isNotBlank()) drawParagraph(project.storyText, bodyPaint, 17f)
             chapters.forEachIndexed { index, chapter ->
                 y += 18f
-                drawParagraph(chapter.title.ifBlank { "Chapter ${index + 1}" }, headingPaint, 28f)
+                drawParagraph(chapter.title.ifBlank { "Chapter \${index + 1}" }, headingPaint, 28f)
                 if (chapter.content.isNotBlank()) drawParagraph(chapter.content, bodyPaint, 17f)
             }
+            applyWatermark(canvas)
             document.finishPage(page)
             context.contentResolver.openOutputStream(uri)?.use { output ->
                 document.writeTo(output)
