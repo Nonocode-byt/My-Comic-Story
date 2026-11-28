@@ -39,7 +39,7 @@ object EpubExporter {
                 putText(zip, "OEBPS/nav.xhtml", navigation(title, chapters))
                 putText(zip, "OEBPS/title.xhtml", titlePage(title, project.author, cover != null))
                 if (cover != null) {
-                    putText(zip, "OEBPS/cover.xhtml", coverPage(cover.second))
+                    putText(zip, "OEBPS/cover.xhtml", coverPage(cover.third))
                     putBytes(zip, "OEBPS/images/cover.${cover.third}", cover.first)
                 }
                 putText(zip, "OEBPS/package.opf", packageDocument(title, project, chapters, cover))
