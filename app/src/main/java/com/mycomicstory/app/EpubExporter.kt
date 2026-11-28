@@ -51,8 +51,6 @@ object EpubExporter {
         } ?: throw IOException("Unable to open EPUB destination")
     }
 
-    private data class CoverData(val bytes: ByteArray, val mediaType: String, val extension: String)
-
     private fun readCover(context: Context, value: String): Triple<ByteArray, String, String>? {
         if (value.isBlank()) return null
         return try {
@@ -93,7 +91,7 @@ object EpubExporter {
     <dc:title>${xml(title)}</dc:title>
     <dc:creator>${xml(project.author.ifBlank { "Unknown Author" })}</dc:creator>
     <dc:language>en</dc:language>
-    <meta property="dcterms:modified">${java.time.Instant.now().toString().substringBefore('.')}Z</meta>
+    <meta property="dcterms:modified">${java.time.format.DateTimeFormatter.ISO_INSTANT.format(java.time.Instant.now())}</meta>
   </metadata>
   <manifest>
     <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
@@ -163,7 +161,7 @@ p { text-indent: 1.2em; margin: 0.4em 0; }
 
     private fun page(heading: String, body: String) = """<?xml version="1.0" encoding="UTF-8"?>
 <html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><title>${xml(heading)}</title><link rel="stylesheet" type="text/css" href="styles.css"/></head>
-<body><h1>${xml(heading)}</h1>${body.split(Regex("\\R\\s*\\R")).filter { it.isNotBlank() }.joinToString("\n") { "<p>${xml(it).replace("\\n", "<br/>")}</p>" }}</body></html>"""
+<body><h1>${xml(heading)}</h1>${body.split(Regex("\\R\\s*\\R")).filter { it.isNotBlank() }.joinToString("\n") { "<p>${xml(it).replace("\n", "<br/>")}</p>" }}</body></html>"""
 
     private fun xml(value: String): String = value
         .replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
