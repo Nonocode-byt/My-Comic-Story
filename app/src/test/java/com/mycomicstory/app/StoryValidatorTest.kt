@@ -47,6 +47,48 @@ class StoryValidatorTest {
 
 
     @Test
+    fun chapterValidationFindsRepeatedParagraphFromPreviousChapter() {
+        val repeated = "The old station stood beyond the river, its windows covered in dust and its doors locked for many years."
+        val report = StoryValidator.validateChapter(
+            chapterIndex = 1,
+            chapter = StoryChapter(projectId = 1, title = "The Return", content = repeated, position = 1),
+            previousChapters = listOf(StoryChapter(projectId = 1, title = "The Station", content = repeated, position = 0)),
+            nextChapters = emptyList()
+        )
+        assertTrue(report.issues.any { it.category == "التكرار بين الفصول" })
+    }
+
+    @Test
+    fun chapterValidationBlocksOutlineAndFindsPlaceholders() {
+        val report = StoryValidator.validateChapter(
+            chapterIndex = 0,
+            chapter = StoryChapter(
+                projectId = 1,
+                title = "Chapter One",
+                content = "OUTLINE — not finished prose.\nTODO [add final scene]",
+                position = 0
+            ),
+            previousChapters = emptyList(),
+            nextChapters = emptyList()
+        )
+        assertTrue(report.blockerCount >= 1)
+        assertTrue(report.issues.any { it.category == "عناصر غير مكتملة" })
+    }
+
+    @Test
+    fun chapterValidationCountsWordsAndReportsEmptyChapter() {
+        val report = StoryValidator.validateChapter(
+            chapterIndex = 0,
+            chapter = StoryChapter(projectId = 1, title = "", content = "", position = 0),
+            previousChapters = emptyList(),
+            nextChapters = emptyList()
+        )
+        assertEquals(0, report.wordCount)
+        assertTrue(report.blockerCount >= 1)
+        assertTrue(report.warningCount >= 1)
+    }
+
+    @Test
     fun storyPromptIncludesAgeGenreAndFormat() {
         val prompt = StoryPromptBuilder.build(
             idea = "A child discovers a map",
