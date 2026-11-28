@@ -26,17 +26,25 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -44,9 +52,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             MaterialTheme {
                 CompositionLocalProviderRtl {
-                    Surface(modifier = Modifier.fillMaxSize()) {
-                        StorySetupScreen()
-                    }
+                    Surface(modifier = Modifier.fillMaxSize()) { StorySetupScreen() }
                 }
             }
         }
@@ -63,8 +69,15 @@ private fun CompositionLocalProviderRtl(content: @Composable () -> Unit) {
 
 @Composable
 private fun StorySetupScreen() {
+    val context = LocalContext.current
+    val database = remember { StoryDatabase(context.applicationContext) }
+    val preferences = remember {
+        context.getSharedPreferences("story_preferences", android.content.Context.MODE_PRIVATE)
+    }
+    val scope = rememberCoroutineScope()
+
     var idea by remember { mutableStateOf("") }
-    var author by remember { mutableStateOf("") }
+    var author by remember { mutableStateOf(preferences.getString("default_author", "") ?: "") }
     var age by remember { mutableStateOf("9–12 سنة") }
     var format by remember { mutableStateOf("قصة مصوّرة") }
     var length by remember { mutableStateOf("متوسطة") }
@@ -73,26 +86,75 @@ private fun StorySetupScreen() {
     var narrator by remember { mutableStateOf("صوت رجل") }
     var speed by remember { mutableStateOf("عادي") }
     var selectedGenres by remember { mutableStateOf(setOf("مغامرات", "فانتازيا")) }
+    var currentId by remember { mutableStateOf<Long?>(null) }
+    var projects by remember { mutableStateOf(emptyList<StoryProject>()) }
+    var saveStatus by remember { mutableStateOf("الحفظ المحلي مفعّل") }
 
     val genres = listOf(
-        "مغامرات", "فانتازيا", "خيال علمي", "غموض", "تحقيق",
-        "كوميديا", "تاريخ", "أبطال خارقون", "تعليمية", "حيوانات وطبيعة",
-        "أساطير", "دراما", "سفر واستكشاف", "رعب خفيف", "رومانسية مناسبة للعمر"
+        "مغامرات", "فانتازيا", "خيال علمي", "غموض", "تحقيق", "كوميديا",
+        "تاريخ", "أبطال خارقون", "تعليمية", "حيوانات وطبيعة", "أساطير",
+        "دراما", "سفر واستكشاف", "رعب خفيف", "رومانسية مناسبة للعمر"
     )
+
+    LaunchedEffect(Unit) {
+        projects = withContext(Dispatchers.IO) { database.getAll() }
+    }
+    LaunchedEffect(author) {
+        preferences.edit().putString("default_author", author).apply()
+    }
+
+    LaunchedEffect(idea, author, age, format, length, isSeries, narration, narrator, speed, selectedGenres, currentId) {
+        if (idea.isNotBlank() && author.isNotBlank() && selectedGenres.isNotEmpty()) {
+            delay(800)
+            val project = StoryProject(
+                idea = idea, author = author, age = age, format = format, length = length,
+                isSeries = isSeries, narration = narration, narrator = narrator,
+                speed = speed, genres = selectedGenres.toList()
+            )
+            val savedId = withContext(Dispatchers.IO) { database.save(project, currentId) }
+            currentId = savedId
+            projects = withContext(Dispatchers.IO) { database.getAll() }
+            saveStatus = "تم الحفظ تلقائيًا على الجهاز"
+        } else {
+            saveStatus = "اكتب فكرة القصة واسم المؤلف لتفعيل الحفظ التلقائي"
+        }
+    }
+
+    fun startNewProject() {
+        currentId = null
+        idea = ""
+        age = "9–12 سنة"
+        format = "قصة مصوّرة"
+        length = "متوسطة"
+        isSeries = false
+        narration = true
+        narrator = "صوت رجل"
+        speed = "عادي"
+        selectedGenres = setOf("مغامرات", "فانتازيا")
+        saveStatus = "مشروع جديد"
+    }
+
+    fun openProject(project: StoryProject) {
+        currentId = project.id
+        idea = project.idea
+        author = project.author
+        age = project.age
+        format = project.format
+        length = project.length
+        isSeries = project.isSeries
+        narration = project.narration
+        narrator = project.narrator
+        speed = project.speed
+        selectedGenres = project.genres.toSet()
+        saveStatus = "تم فتح المشروع"
+    }
 
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Text(
-            "My Comic Story",
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold
-        )
-        Text(
-            "استوديو إنشاء القصص والروايات وتجهيزها للنشر",
-            style = MaterialTheme.typography.bodyLarge
-        )
+        Text("My Comic Story", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        Text("استوديو إنشاء القصص والروايات وتجهيزها للنشر", style = MaterialTheme.typography.bodyLarge)
 
         Card(
             modifier = Modifier.fillMaxWidth(),
@@ -105,21 +167,50 @@ private fun StorySetupScreen() {
             }
         }
 
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("مكتبة القصص (${projects.size})", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
+            TextButton(onClick = { startNewProject() }) { Text("مشروع جديد") }
+        }
+        if (projects.isEmpty()) {
+            Text("لسه مفيش مشروعات محفوظة. أول مشروع تكتبه هيتحفظ تلقائيًا هنا.")
+        } else {
+            projects.forEach { project ->
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(project.idea.replace("\n", " ").take(90), fontWeight = FontWeight.SemiBold)
+                        Text("المؤلف: ${project.author}  •  ${project.age}  •  ${project.format}")
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = { openProject(project) }) { Text("فتح") }
+                            TextButton(onClick = {
+                                scope.launch {
+                                    withContext(Dispatchers.IO) { database.delete(project.id) }
+                                    projects = withContext(Dispatchers.IO) { database.getAll() }
+                                    if (currentId == project.id) startNewProject()
+                                }
+                            }) { Text("حذف") }
+                        }
+                    }
+                }
+            }
+        }
+
+        Text("حالة الحفظ: $saveStatus", color = MaterialTheme.colorScheme.primary)
         SectionTitle("بيانات القصة")
         OutlinedTextField(
-            value = idea,
-            onValueChange = { idea = it },
-            modifier = Modifier.fillMaxWidth(),
-            minLines = 4,
+            value = idea, onValueChange = { idea = it },
+            modifier = Modifier.fillMaxWidth(), minLines = 4,
             label = { Text("فكرة القصة (اكتبها بالعربي أو الإنجليزي)") },
             supportingText = { Text("سيتم إعداد المحتوى النهائي باللغة الإنجليزية.") }
         )
         OutlinedTextField(
-            value = author,
-            onValueChange = { author = it },
+            value = author, onValueChange = { author = it },
             modifier = Modifier.fillMaxWidth(),
             label = { Text("اسم المؤلف") },
-            supportingText = { Text("سيُستخدم افتراضيًا على الغلاف والعلامة المائية.") }
+            supportingText = { Text("يتم حفظه كاسم افتراضي للمشروعات القادمة.") }
         )
 
         SectionTitle("إعدادات الإنشاء")
@@ -173,19 +264,9 @@ private fun StorySetupScreen() {
                 Text("لن تُعتبر القصة جاهزة قبل مراجعتك واعتمادك.")
             }
         }
-
-        Button(
-            onClick = { },
-            modifier = Modifier.fillMaxWidth(),
-            enabled = idea.isNotBlank() && author.isNotBlank() && selectedGenres.isNotEmpty()
-        ) {
-            Text("حفظ إعدادات المشروع — قيد التطوير")
+        Button(onClick = { startNewProject() }, modifier = Modifier.fillMaxWidth()) {
+            Text("بدء مشروع جديد")
         }
-        Text(
-            "تنبيه: شاشة الإعدادات دي بداية التنفيذ؛ إنشاء المحتوى والحفظ والتصدير الفعلي هيتنفذوا في المراحل التالية.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
         Spacer(Modifier.height(8.dp))
     }
 }
@@ -219,10 +300,7 @@ private fun ChoiceField(
                 options.forEach { option ->
                     DropdownMenuItem(
                         text = { Text(option) },
-                        onClick = {
-                            onSelected(option)
-                            expanded = false
-                        }
+                        onClick = { onSelected(option); expanded = false }
                     )
                 }
             }
