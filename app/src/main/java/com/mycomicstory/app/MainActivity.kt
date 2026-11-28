@@ -369,7 +369,13 @@ private fun StorySetupScreen() {
                         try {
                             withContext(Dispatchers.IO) {
                                 val target = StoryFolderStorage.createPdf(context, Uri.parse(tree), project)
-                                PdfExporter.write(context, target, project, chapters, watermarkEnabled, watermarkPosition, watermarkSize, watermarkOpacity.removeSuffix("%").toIntOrNull() ?: 40)
+                                try {
+                                    PdfExporter.write(context, target.temporaryUri, project, chapters, watermarkEnabled, watermarkPosition, watermarkSize, watermarkOpacity.removeSuffix("%").toIntOrNull() ?: 40)
+                                    StoryFolderStorage.commitExport(context, target)
+                                } catch (error: Exception) {
+                                    StoryFolderStorage.discardExport(context, target)
+                                    throw error
+                                }
                             }
                             saveStatus = "تم تصدير PDF داخل مجلد القصة بنجاح"
                         } catch (error: Exception) {
@@ -396,7 +402,13 @@ private fun StorySetupScreen() {
                         try {
                             withContext(Dispatchers.IO) {
                                 val target = StoryFolderStorage.createEpub(context, Uri.parse(tree), project)
-                                EpubExporter.write(context, target, project, chapters)
+                                try {
+                                    EpubExporter.write(context, target.temporaryUri, project, chapters)
+                                    StoryFolderStorage.commitExport(context, target)
+                                } catch (error: Exception) {
+                                    StoryFolderStorage.discardExport(context, target)
+                                    throw error
+                                }
                             }
                             saveStatus = "تم تصدير EPUB بنجاح — الكتاب قابل لإعادة تدفق النص حسب حجم الشاشة"
                         } catch (error: Exception) {
@@ -423,7 +435,13 @@ private fun StorySetupScreen() {
                         try {
                             withContext(Dispatchers.IO) {
                                 val target = StoryFolderStorage.createDocx(context, Uri.parse(tree), project)
-                                DocxExporter.write(context, target, project, chapters)
+                                try {
+                                    DocxExporter.write(context, target.temporaryUri, project, chapters)
+                                    StoryFolderStorage.commitExport(context, target)
+                                } catch (error: Exception) {
+                                    StoryFolderStorage.discardExport(context, target)
+                                    throw error
+                                }
                             }
                             saveStatus = "تم تصدير DOCX بنجاح — الملف قابل للتحرير في Word"
                         } catch (error: Exception) {
