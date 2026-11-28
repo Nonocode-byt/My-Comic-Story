@@ -408,6 +408,33 @@ private fun StorySetupScreen() {
             modifier = Modifier.fillMaxWidth(),
             enabled = currentId != null && folderTreeUri.isNotBlank() && (storyText.isNotBlank() || chapters.isNotEmpty())
         ) { Text("تصدير EPUB داخل مجلد القصة") }
+        OutlinedButton(
+            onClick = {
+                val tree = folderTreeUri
+                if (tree.isNotBlank()) {
+                    val project = StoryProject(
+                        id = currentId ?: 0L, idea = idea, author = author, age = age, format = format, length = length,
+                        isSeries = isSeries, narration = narration, narrator = narrator, speed = speed,
+                        genres = selectedGenres.toList(), title = storyTitle, storyText = storyText,
+                        coverImageUri = coverImageUri, coverStyle = coverStyle, seriesPart = seriesPart
+                    )
+                    scope.launch {
+                        saveStatus = "جاري إنشاء ملف DOCX..."
+                        try {
+                            withContext(Dispatchers.IO) {
+                                val target = StoryFolderStorage.createDocx(context, Uri.parse(tree), project)
+                                DocxExporter.write(context, target, project, chapters)
+                            }
+                            saveStatus = "تم تصدير DOCX بنجاح — الملف قابل للتحرير في Word"
+                        } catch (error: Exception) {
+                            saveStatus = "تعذر تصدير DOCX: ${error.localizedMessage ?: "خطأ غير معروف"}"
+                        }
+                    }
+                } else saveStatus = "اختار مجلد الحفظ الرئيسي أولًا"
+            },
+            modifier = Modifier.fillMaxWidth(),
+            enabled = currentId != null && folderTreeUri.isNotBlank() && (storyText.isNotBlank() || chapters.isNotEmpty())
+        ) { Text("تصدير DOCX قابل للتحرير") }
         if (currentId == null) Text("احفظ المشروع أولًا لتفعيل التصدير.")
 
         SectionTitle("محرر القصة")
