@@ -77,6 +77,8 @@ private fun StorySetupScreen() {
     val scope = rememberCoroutineScope()
 
     var idea by remember { mutableStateOf("") }
+    var storyTitle by remember { mutableStateOf("") }
+    var storyText by remember { mutableStateOf("") }
     var author by remember { mutableStateOf(preferences.getString("default_author", "") ?: "") }
     var age by remember { mutableStateOf("9–12 سنة") }
     var format by remember { mutableStateOf("قصة مصوّرة") }
@@ -103,13 +105,14 @@ private fun StorySetupScreen() {
         preferences.edit().putString("default_author", author).apply()
     }
 
-    LaunchedEffect(idea, author, age, format, length, isSeries, narration, narrator, speed, selectedGenres, currentId) {
+    LaunchedEffect(idea, storyTitle, storyText, author, age, format, length, isSeries, narration, narrator, speed, selectedGenres, currentId) {
         if (idea.isNotBlank() && author.isNotBlank() && selectedGenres.isNotEmpty()) {
             delay(800)
             val project = StoryProject(
                 idea = idea, author = author, age = age, format = format, length = length,
                 isSeries = isSeries, narration = narration, narrator = narrator,
-                speed = speed, genres = selectedGenres.toList()
+                speed = speed, genres = selectedGenres.toList(),
+                title = storyTitle, storyText = storyText
             )
             val savedId = withContext(Dispatchers.IO) { database.save(project, currentId) }
             currentId = savedId
@@ -123,6 +126,8 @@ private fun StorySetupScreen() {
     fun startNewProject() {
         currentId = null
         idea = ""
+        storyTitle = ""
+        storyText = ""
         age = "9–12 سنة"
         format = "قصة مصوّرة"
         length = "متوسطة"
@@ -137,6 +142,8 @@ private fun StorySetupScreen() {
     fun openProject(project: StoryProject) {
         currentId = project.id
         idea = project.idea
+        storyTitle = project.title
+        storyText = project.storyText
         author = project.author
         age = project.age
         format = project.format
@@ -207,10 +214,24 @@ private fun StorySetupScreen() {
             supportingText = { Text("سيتم إعداد المحتوى النهائي باللغة الإنجليزية.") }
         )
         OutlinedTextField(
+            value = storyTitle, onValueChange = { storyTitle = it },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("عنوان القصة (بالإنجليزية)") }
+        )
+        OutlinedTextField(
             value = author, onValueChange = { author = it },
             modifier = Modifier.fillMaxWidth(),
             label = { Text("اسم المؤلف") },
             supportingText = { Text("يتم حفظه كاسم افتراضي للمشروعات القادمة.") }
+        )
+
+        SectionTitle("محرر القصة")
+        Text("اكتب أو الصق نص القصة باللغة الإنجليزية. المحرر يحفظ النص تلقائيًا؛ إنشاء النص بالذكاء الاصطناعي لم يُفعّل بعد.")
+        OutlinedTextField(
+            value = storyText, onValueChange = { storyText = it },
+            modifier = Modifier.fillMaxWidth(), minLines = 12,
+            label = { Text("Story manuscript (English)") },
+            supportingText = { Text("النص محفوظ داخل المشروع ويمكنك الرجوع إليه من مكتبة القصص.") }
         )
 
         SectionTitle("إعدادات الإنشاء")
