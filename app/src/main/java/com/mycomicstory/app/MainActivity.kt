@@ -163,7 +163,7 @@ private fun StorySetupScreen() {
         preferences.edit().putBoolean("watermark_enabled", watermarkEnabled).putString("watermark_position", watermarkPosition).putString("watermark_size", watermarkSize).putString("watermark_opacity", watermarkOpacity).apply()
     }
 
-    LaunchedEffect(idea, storyTitle, storyText, coverImageUri, coverStyle, author, age, format, length, isSeries, seriesPart, narration, narrator, speed, selectedGenres, currentId, chapters, characters) {
+    LaunchedEffect(idea, storyTitle, storyText, coverImageUri, coverStyle, author, age, format, length, isSeries, seriesPart, narration, narrator, speed, selectedGenres, currentId, chapters, characters, folderTreeUri) {
         if (idea.isNotBlank() && author.isNotBlank() && selectedGenres.isNotEmpty()) {
             delay(800)
             val project = StoryProject(
