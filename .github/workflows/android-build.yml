@@ -19,7 +19,7 @@ jobs:
   build:
     name: Unit tests and debug APK
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -37,6 +37,21 @@ jobs:
 
       - name: Run unit tests
         run: gradle --no-daemon testDebugUnitTest
+
+      - name: Run Kotlin static analysis and Android Lint
+        run: gradle --no-daemon :app:detekt :app:lintDebug
+
+      - name: Upload static analysis reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: My-Comic-Story-static-analysis
+          path: |
+            app/build/reports/detekt/
+            app/build/reports/lint-results-debug.html
+            app/build/reports/lint-results-debug.xml
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Assemble debug APK
         run: gradle --no-daemon assembleDebug
