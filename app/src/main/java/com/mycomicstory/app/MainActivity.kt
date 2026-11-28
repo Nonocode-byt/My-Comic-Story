@@ -413,6 +413,7 @@ private fun StorySetupScreen() {
                     OutlinedTextField(
                         value = chapter.title,
                         onValueChange = { value ->
+                            chapterValidationReport = null
                             chapters = chapters.toMutableList().also { it[index] = it[index].copy(title = value) }
                         },
                         modifier = Modifier.fillMaxWidth(),
@@ -421,6 +422,7 @@ private fun StorySetupScreen() {
                     OutlinedTextField(
                         value = chapter.content,
                         onValueChange = { value ->
+                            chapterValidationReport = null
                             chapters = chapters.toMutableList().also { it[index] = it[index].copy(content = value) }
                         },
                         modifier = Modifier.fillMaxWidth(),
