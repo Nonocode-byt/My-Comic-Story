@@ -22,7 +22,7 @@ The project is under active development and is **not release-ready**. The curren
 The [Release Checklist](docs/RELEASE_CHECKLIST.md) is the single source of truth for implemented features, automated checks, device verification, outstanding blockers, and release decisions. A feature is not considered complete merely because the project builds.
 
 ## Automated checks
-GitHub Actions runs on pushes to `main`, pull requests targeting `main`, and manual dispatch. It runs unit tests before assembling the debug APK, then uploads the APK as a 30-day artifact. A failed test, build, or missing APK fails the workflow.
+GitHub Actions runs unit tests, Detekt analysis, Android Lint, and debug APK assembly on pushes to `main`, pull requests targeting `main`, and manual dispatch. It uploads the APK as a 30-day artifact and static-analysis reports as a 14-day artifact. Detekt is initially report-only while the existing codebase is baselined; Android Lint and unit-test/build failures block the workflow. CodeQL scans Java/Kotlin code on pushes, pull requests, and a weekly schedule. Dependabot checks Gradle and GitHub Actions dependencies weekly. A separate Gradle dependency-submission workflow publishes the resolved dependency graph to GitHub.
 
 See [Android build workflow](.github/workflows/android-build.yml) and the [Release Checklist](docs/RELEASE_CHECKLIST.md).
 
