@@ -22,27 +22,49 @@ data class StoryProject(
     val updatedAt: Long = System.currentTimeMillis()
 )
 
+data class StoryChapter(val id: Long = 0, val projectId: Long, val title: String, val content: String, val position: Int)
+data class StoryCharacter(val id: Long = 0, val projectId: Long, val name: String, val description: String)
+
 class StoryDatabase(context: Context) :
-    SQLiteOpenHelper(context, "my_comic_story.db", null, 2) {
+    SQLiteOpenHelper(context, "my_comic_story.db", null, 3) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
             """
             CREATE TABLE stories (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
-                idea TEXT NOT NULL,
-                author TEXT NOT NULL,
-                age TEXT NOT NULL,
-                format TEXT NOT NULL,
-                length TEXT NOT NULL,
-                is_series INTEGER NOT NULL,
-                narration INTEGER NOT NULL,
-                narrator TEXT NOT NULL,
-                speed TEXT NOT NULL,
-                genres TEXT NOT NULL,
-                title TEXT NOT NULL DEFAULT '',
-                story_text TEXT NOT NULL DEFAULT '',
-                updated_at INTEGER NOT NULL
+                idea TEXT NOT NULL, author TEXT NOT NULL, age TEXT NOT NULL,
+                format TEXT NOT NULL, length TEXT NOT NULL, is_series INTEGER NOT NULL,
+                narration INTEGER NOT NULL, narrator TEXT NOT NULL, speed TEXT NOT NULL,
+                genres TEXT NOT NULL, title TEXT NOT NULL DEFAULT '',
+                story_text TEXT NOT NULL DEFAULT '', updated_at INTEGER NOT NULL
+            )
+            """.trimIndent()
+        )
+        createRelatedTables(db)
+    }
+
+    private fun createRelatedTables(db: SQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS chapters (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                project_id INTEGER NOT NULL,
+                title TEXT NOT NULL,
+                content TEXT NOT NULL DEFAULT '',
+                position INTEGER NOT NULL,
+                FOREIGN KEY(project_id) REFERENCES stories(id) ON DELETE CASCADE
+            )
+            """.trimIndent()
+        )
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS characters (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                project_id INTEGER NOT NULL,
+                name TEXT NOT NULL,
+                description TEXT NOT NULL DEFAULT '',
+                FOREIGN KEY(project_id) REFERENCES stories(id) ON DELETE CASCADE
             )
             """.trimIndent()
         )
@@ -53,29 +75,22 @@ class StoryDatabase(context: Context) :
             db.execSQL("ALTER TABLE stories ADD COLUMN title TEXT NOT NULL DEFAULT ''")
             db.execSQL("ALTER TABLE stories ADD COLUMN story_text TEXT NOT NULL DEFAULT ''")
         }
+        if (oldVersion < 3) createRelatedTables(db)
     }
 
     fun save(project: StoryProject, projectId: Long?): Long {
         val values = ContentValues().apply {
-            put("idea", project.idea)
-            put("author", project.author)
-            put("age", project.age)
-            put("format", project.format)
-            put("length", project.length)
+            put("idea", project.idea); put("author", project.author); put("age", project.age)
+            put("format", project.format); put("length", project.length)
             put("is_series", if (project.isSeries) 1 else 0)
             put("narration", if (project.narration) 1 else 0)
-            put("narrator", project.narrator)
-            put("speed", project.speed)
+            put("narrator", project.narrator); put("speed", project.speed)
             put("genres", project.genres.joinToString("\u001F"))
-            put("title", project.title)
-            put("story_text", project.storyText)
+            put("title", project.title); put("story_text", project.storyText)
             put("updated_at", System.currentTimeMillis())
         }
-
         if (projectId != null && projectId > 0) {
-            val changed = writableDatabase.update(
-                "stories", values, "id = ?", arrayOf(projectId.toString())
-            )
+            val changed = writableDatabase.update("stories", values, "id = ?", arrayOf(projectId.toString()))
             if (changed > 0) return projectId
         }
         return writableDatabase.insert("stories", null, values)
@@ -83,9 +98,7 @@ class StoryDatabase(context: Context) :
 
     fun getAll(): List<StoryProject> {
         val projects = mutableListOf<StoryProject>()
-        readableDatabase.query(
-            "stories", null, null, null, null, null, "updated_at DESC"
-        ).use { cursor ->
+        readableDatabase.query("stories", null, null, null, null, null, "updated_at DESC").use { cursor ->
             while (cursor.moveToNext()) {
                 projects += StoryProject(
                     id = cursor.getLong(cursor.getColumnIndexOrThrow("id")),
@@ -98,8 +111,7 @@ class StoryDatabase(context: Context) :
                     narration = cursor.getInt(cursor.getColumnIndexOrThrow("narration")) == 1,
                     narrator = cursor.getString(cursor.getColumnIndexOrThrow("narrator")) ?: "صوت رجل",
                     speed = cursor.getString(cursor.getColumnIndexOrThrow("speed")) ?: "عادي",
-                    genres = (cursor.getString(cursor.getColumnIndexOrThrow("genres")) ?: "")
-                        .split("\u001F").filter { it.isNotBlank() },
+                    genres = (cursor.getString(cursor.getColumnIndexOrThrow("genres")) ?: "").split("\u001F").filter { it.isNotBlank() },
                     title = cursor.getString(cursor.getColumnIndexOrThrow("title")) ?: "",
                     storyText = cursor.getString(cursor.getColumnIndexOrThrow("story_text")) ?: "",
                     updatedAt = cursor.getLong(cursor.getColumnIndexOrThrow("updated_at"))
@@ -109,7 +121,69 @@ class StoryDatabase(context: Context) :
         return projects
     }
 
+    fun getChapters(projectId: Long): List<StoryChapter> {
+        val result = mutableListOf<StoryChapter>()
+        readableDatabase.query("chapters", null, "project_id = ?", arrayOf(projectId.toString()), null, null, "position ASC").use { c ->
+            while (c.moveToNext()) result += StoryChapter(
+                c.getLong(c.getColumnIndexOrThrow("id")), projectId,
+                c.getString(c.getColumnIndexOrThrow("title")) ?: "",
+                c.getString(c.getColumnIndexOrThrow("content")) ?: "",
+                c.getInt(c.getColumnIndexOrThrow("position"))
+            )
+        }
+        return result
+    }
+
+    fun getCharacters(projectId: Long): List<StoryCharacter> {
+        val result = mutableListOf<StoryCharacter>()
+        readableDatabase.query("characters", null, "project_id = ?", arrayOf(projectId.toString()), null, null, "id ASC").use { c ->
+            while (c.moveToNext()) result += StoryCharacter(
+                c.getLong(c.getColumnIndexOrThrow("id")), projectId,
+                c.getString(c.getColumnIndexOrThrow("name")) ?: "",
+                c.getString(c.getColumnIndexOrThrow("description")) ?: ""
+            )
+        }
+        return result
+    }
+
+    fun replaceChapters(projectId: Long, chapters: List<StoryChapter>) {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            db.delete("chapters", "project_id = ?", arrayOf(projectId.toString()))
+            chapters.forEachIndexed { index, chapter ->
+                db.insert("chapters", null, ContentValues().apply {
+                    put("project_id", projectId); put("title", chapter.title)
+                    put("content", chapter.content); put("position", index)
+                })
+            }
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
+    }
+
+    fun replaceCharacters(projectId: Long, characters: List<StoryCharacter>) {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            db.delete("characters", "project_id = ?", arrayOf(projectId.toString()))
+            characters.forEach { character ->
+                db.insert("characters", null, ContentValues().apply {
+                    put("project_id", projectId); put("name", character.name)
+                    put("description", character.description)
+                })
+            }
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
+    }
+
     fun delete(projectId: Long) {
-        writableDatabase.delete("stories", "id = ?", arrayOf(projectId.toString()))
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            db.delete("chapters", "project_id = ?", arrayOf(projectId.toString()))
+            db.delete("characters", "project_id = ?", arrayOf(projectId.toString()))
+            db.delete("stories", "id = ?", arrayOf(projectId.toString()))
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
     }
 }
