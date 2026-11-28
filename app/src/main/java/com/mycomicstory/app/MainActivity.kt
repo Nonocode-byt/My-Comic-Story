@@ -111,6 +111,7 @@ private fun StorySetupScreen() {
     var projects by remember { mutableStateOf(emptyList<StoryProject>()) }
     var saveStatus by remember { mutableStateOf("الحفظ المحلي مفعّل") }
     var validationReport by remember { mutableStateOf<StoryValidationReport?>(null) }
+    var storyPrompt by remember { mutableStateOf("") }
     var watermarkEnabled by remember { mutableStateOf(preferences.getBoolean("watermark_enabled", true)) }
     var watermarkPosition by remember { mutableStateOf(preferences.getString("watermark_position", "أسفل اليمين") ?: "أسفل اليمين") }
     var watermarkSize by remember { mutableStateOf(preferences.getString("watermark_size", "متوسط") ?: "متوسط") }
@@ -513,6 +514,48 @@ private fun StorySetupScreen() {
                     }
                     Text("مهم: ده فحص محلي أولي، مش بديل عن التدقيق الأدبي واللغوي النهائي أو فحص التشابه العالمي.")
                 }
+            }
+        }
+
+        SectionTitle("تجهيز إنشاء القصة")
+        Text("جهّز Prompt احترافي باللغة الإنجليزية بناءً على الفكرة والفئة العمرية والنوع والشخصيات والفصول. ده بيجهّز تعليمات الإبداع؛ مش بيولّد القصة داخل التطبيق لحد ما نربط خدمة توليد مناسبة.")
+        Button(
+            onClick = {
+                storyPrompt = StoryPromptBuilder.build(
+                    idea = idea,
+                    title = storyTitle,
+                    age = age,
+                    format = format,
+                    length = length,
+                    genres = selectedGenres.toList(),
+                    isSeries = isSeries,
+                    seriesPart = seriesPart,
+                    existingManuscript = storyText,
+                    chapters = chapters,
+                    characters = characters
+                )
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("تجهيز Prompt القصة")
+        }
+        if (storyPrompt.isNotBlank()) {
+            OutlinedTextField(
+                value = storyPrompt,
+                onValueChange = {},
+                readOnly = true,
+                modifier = Modifier.fillMaxWidth(),
+                minLines = 5,
+                label = { Text("Prompt باللغة الإنجليزية") }
+            )
+            OutlinedButton(
+                onClick = {
+                    val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("My Comic Story Prompt", storyPrompt))
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("نسخ Prompt")
             }
         }
 
