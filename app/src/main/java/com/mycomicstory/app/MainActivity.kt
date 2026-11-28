@@ -101,6 +101,8 @@ private fun StorySetupScreen() {
     var format by remember { mutableStateOf("قصة مصوّرة") }
     var length by remember { mutableStateOf("متوسطة") }
     var isSeries by remember { mutableStateOf(false) }
+    var seriesPart by remember { mutableStateOf("1") }
+    var folderTreeUri by remember { mutableStateOf(preferences.getString("story_folder_tree_uri", null) ?: "") }
     var narration by remember { mutableStateOf(true) }
     var narrator by remember { mutableStateOf("صوت رجل") }
     var speed by remember { mutableStateOf("عادي") }
@@ -113,22 +115,18 @@ private fun StorySetupScreen() {
     var watermarkSize by remember { mutableStateOf(preferences.getString("watermark_size", "متوسط") ?: "متوسط") }
     var watermarkOpacity by remember { mutableStateOf(preferences.getString("watermark_opacity", "40%") ?: "40%") }
 
-    val pdfExporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
+    val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
-            val exportProject = StoryProject(
-                idea = idea, author = author, age = age, format = format, length = length,
-                isSeries = isSeries, narration = narration, narrator = narrator, speed = speed,
-                genres = selectedGenres.toList(), title = storyTitle, storyText = storyText,
-                coverImageUri = coverImageUri, coverStyle = coverStyle
-            )
-            scope.launch {
-                saveStatus = "جاري تجهيز ملف PDF..."
-                try {
-                    withContext(Dispatchers.IO) { PdfExporter.write(context, uri, exportProject, chapters, watermarkEnabled, watermarkPosition, watermarkSize, watermarkOpacity.removeSuffix("%").toIntOrNull() ?: 40) }
-                    saveStatus = "تم تصدير ملف PDF بنجاح"
-                } catch (error: Exception) {
-                    saveStatus = "تعذر تصدير PDF: ${error.localizedMessage ?: "خطأ غير معروف"}"
-                }
+            try {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                )
+                folderTreeUri = uri.toString()
+                preferences.edit().putString("story_folder_tree_uri", folderTreeUri).apply()
+                saveStatus = "تم اختيار مجلد الحفظ الرئيسي"
+            } catch (error: Exception) {
+                saveStatus = "تعذر حفظ صلاحية المجلد: ${error.localizedMessage}"
             }
         }
     }
@@ -165,19 +163,26 @@ private fun StorySetupScreen() {
         preferences.edit().putBoolean("watermark_enabled", watermarkEnabled).putString("watermark_position", watermarkPosition).putString("watermark_size", watermarkSize).putString("watermark_opacity", watermarkOpacity).apply()
     }
 
-    LaunchedEffect(idea, storyTitle, storyText, coverImageUri, coverStyle, author, age, format, length, isSeries, narration, narrator, speed, selectedGenres, currentId) {
+    LaunchedEffect(idea, storyTitle, storyText, coverImageUri, coverStyle, author, age, format, length, isSeries, seriesPart, narration, narrator, speed, selectedGenres, currentId, chapters, characters) {
         if (idea.isNotBlank() && author.isNotBlank() && selectedGenres.isNotEmpty()) {
             delay(800)
             val project = StoryProject(
                 idea = idea, author = author, age = age, format = format, length = length,
                 isSeries = isSeries, narration = narration, narrator = narrator,
                 speed = speed, genres = selectedGenres.toList(),
-                title = storyTitle, storyText = storyText, coverImageUri = coverImageUri, coverStyle = coverStyle
+                title = storyTitle, storyText = storyText, coverImageUri = coverImageUri, coverStyle = coverStyle, seriesPart = seriesPart
             )
             val savedId = withContext(Dispatchers.IO) { database.save(project, currentId) }
             currentId = savedId
             projects = withContext(Dispatchers.IO) { database.getAll() }
-            saveStatus = "تم الحفظ تلقائيًا على الجهاز"
+            if (folderTreeUri.isNotBlank()) {
+                try {
+                    withContext(Dispatchers.IO) { StoryFolderStorage.saveProject(context, Uri.parse(folderTreeUri), project.copy(id = savedId), chapters, characters) }
+                    saveStatus = "تم الحفظ تلقائيًا داخل مجلد القصة"
+                } catch (error: Exception) {
+                    saveStatus = "تم الحفظ داخل التطبيق، وتعذر تحديث مجلد الملفات: ${error.localizedMessage ?: "خطأ"}"
+                }
+            } else saveStatus = "تم الحفظ تلقائيًا داخل التطبيق — اختر مجلدًا للحفظ الخارجي"
         } else {
             saveStatus = "اكتب فكرة القصة واسم المؤلف لتفعيل الحفظ التلقائي"
         }
@@ -317,17 +322,50 @@ private fun StorySetupScreen() {
             Text("النص المستخدم: " + author.ifBlank { "اسم المؤلف" })
         }
 
+        SectionTitle("مجلد حفظ القصص")
+        Text("اختار المجلد الرئيسي مرة واحدة. التطبيق هيعمل داخله مجلد My Comic Story وينظم القصص والأجزاء تلقائيًا.")
+        OutlinedButton(onClick = { folderPicker.launch(null) }, modifier = Modifier.fillMaxWidth()) {
+            Text(if (folderTreeUri.isBlank()) "اختيار مكان المجلد الرئيسي" else "تغيير مكان مجلد الحفظ")
+        }
+        Text(if (folderTreeUri.isBlank()) "لم يتم اختيار مجلد خارجي بعد." else "تم تحديد مكان الحفظ التلقائي.")
+
         SectionTitle("تصدير القصة")
-        Text("يمكنك حفظ الغلاف والقصة والفصول في ملف PDF واحد على جهازك.")
+        Text("يتم حفظ نص القصة والغلاف تلقائيًا داخل مجلدها، ويمكن تصدير PDF إلى نفس المكان.")
+        if (isSeries) {
+            OutlinedTextField(
+                value = seriesPart,
+                onValueChange = { seriesPart = it.filter { ch -> ch.isDigit() }.take(3) },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("رقم الجزء في السلسلة") }
+            )
+        }
         OutlinedButton(
             onClick = {
-                val fileName = (storyTitle.ifBlank { "My-Story" })
-                    .replace(Regex("[^A-Za-z0-9_-]"), "_") + ".pdf"
-                pdfExporter.launch(fileName)
+                val tree = folderTreeUri
+                if (tree.isNotBlank()) {
+                    val project = StoryProject(
+                        id = currentId ?: 0L, idea = idea, author = author, age = age, format = format, length = length,
+                        isSeries = isSeries, narration = narration, narrator = narrator, speed = speed,
+                        genres = selectedGenres.toList(), title = storyTitle, storyText = storyText,
+                        coverImageUri = coverImageUri, coverStyle = coverStyle, seriesPart = seriesPart
+                    )
+                    scope.launch {
+                        saveStatus = "جاري إنشاء ملف PDF داخل مجلد القصة..."
+                        try {
+                            withContext(Dispatchers.IO) {
+                                val target = StoryFolderStorage.createPdf(context, Uri.parse(tree), project)
+                                PdfExporter.write(context, target, project, chapters, watermarkEnabled, watermarkPosition, watermarkSize, watermarkOpacity.removeSuffix("%").toIntOrNull() ?: 40)
+                            }
+                            saveStatus = "تم تصدير PDF داخل مجلد القصة بنجاح"
+                        } catch (error: Exception) {
+                            saveStatus = "تعذر تصدير PDF: ${error.localizedMessage ?: "خطأ غير معروف"}"
+                        }
+                    }
+                } else saveStatus = "اختار مجلد الحفظ الرئيسي أولًا"
             },
             modifier = Modifier.fillMaxWidth(),
-            enabled = currentId != null && (storyText.isNotBlank() || chapters.isNotEmpty())
-        ) { Text("تصدير PDF") }
+            enabled = currentId != null && folderTreeUri.isNotBlank() && (storyText.isNotBlank() || chapters.isNotEmpty())
+        ) { Text("تصدير PDF داخل مجلد القصة") }
         if (currentId == null) Text("احفظ المشروع أولًا لتفعيل التصدير.")
 
         SectionTitle("محرر القصة")
