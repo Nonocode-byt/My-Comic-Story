@@ -1,16 +1,13 @@
 package com.mycomicstory.app
 
 import android.content.Context
-import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Paint
-import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import android.net.Uri
-import androidx.core.graphics.withSave
 import java.io.IOException
 import kotlin.math.min
 
