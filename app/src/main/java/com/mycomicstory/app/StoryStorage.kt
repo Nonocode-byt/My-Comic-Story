@@ -29,7 +29,7 @@ data class StoryChapter(val id: Long = 0, val projectId: Long, val title: String
 data class StoryCharacter(val id: Long = 0, val projectId: Long, val name: String, val description: String)
 
 class StoryDatabase(context: Context) :
-    SQLiteOpenHelper(context, "my_comic_story.db", null, 5) {
+    SQLiteOpenHelper(context, "my_comic_story.db", null, 6) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -46,6 +46,7 @@ class StoryDatabase(context: Context) :
             """.trimIndent()
         )
         createRelatedTables(db)
+        createSeriesBibleTable(db)
     }
 
     private fun createRelatedTables(db: SQLiteDatabase) {
@@ -74,6 +75,23 @@ class StoryDatabase(context: Context) :
         )
     }
 
+    private fun createSeriesBibleTable(db: SQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS series_bible (
+                project_id INTEGER PRIMARY KEY,
+                world_setting TEXT NOT NULL DEFAULT '',
+                world_rules TEXT NOT NULL DEFAULT '',
+                timeline TEXT NOT NULL DEFAULT '',
+                character_relationships TEXT NOT NULL DEFAULT '',
+                established_events TEXT NOT NULL DEFAULT '',
+                unresolved_threads TEXT NOT NULL DEFAULT '',
+                terminology TEXT NOT NULL DEFAULT '',
+                FOREIGN KEY(project_id) REFERENCES stories(id) ON DELETE CASCADE
+            )
+            """.trimIndent()
+        )
+    }
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         if (oldVersion < 2) {
             db.execSQL("ALTER TABLE stories ADD COLUMN title TEXT NOT NULL DEFAULT ''")
@@ -85,6 +103,7 @@ class StoryDatabase(context: Context) :
             db.execSQL("ALTER TABLE stories ADD COLUMN cover_style TEXT NOT NULL DEFAULT 'Classic'")
         }
         if (oldVersion < 5) db.execSQL("ALTER TABLE stories ADD COLUMN series_part TEXT NOT NULL DEFAULT '1'")
+        if (oldVersion < 6) createSeriesBibleTable(db)
     }
 
     fun save(project: StoryProject, projectId: Long?): Long {
@@ -190,12 +209,46 @@ class StoryDatabase(context: Context) :
         } finally { db.endTransaction() }
     }
 
+    fun getSeriesBible(projectId: Long): SeriesBible {
+        readableDatabase.query(
+            "series_bible", null, "project_id = ?", arrayOf(projectId.toString()),
+            null, null, null
+        ).use { c ->
+            if (c.moveToFirst()) return SeriesBible(
+                worldSetting = c.getString(c.getColumnIndexOrThrow("world_setting")) ?: "",
+                worldRules = c.getString(c.getColumnIndexOrThrow("world_rules")) ?: "",
+                timeline = c.getString(c.getColumnIndexOrThrow("timeline")) ?: "",
+                characterRelationships = c.getString(c.getColumnIndexOrThrow("character_relationships")) ?: "",
+                establishedEvents = c.getString(c.getColumnIndexOrThrow("established_events")) ?: "",
+                unresolvedThreads = c.getString(c.getColumnIndexOrThrow("unresolved_threads")) ?: "",
+                terminology = c.getString(c.getColumnIndexOrThrow("terminology")) ?: ""
+            )
+        }
+        return SeriesBible()
+    }
+
+    fun saveSeriesBible(projectId: Long, bible: SeriesBible) {
+        val values = ContentValues().apply {
+            put("project_id", projectId)
+            put("world_setting", bible.worldSetting)
+            put("world_rules", bible.worldRules)
+            put("timeline", bible.timeline)
+            put("character_relationships", bible.characterRelationships)
+            put("established_events", bible.establishedEvents)
+            put("unresolved_threads", bible.unresolvedThreads)
+            put("terminology", bible.terminology)
+        }
+        writableDatabase.insertWithOnConflict(
+            "series_bible", null, values, SQLiteDatabase.CONFLICT_REPLACE
+        )
+    }
     fun delete(projectId: Long) {
         val db = writableDatabase
         db.beginTransaction()
         try {
             db.delete("chapters", "project_id = ?", arrayOf(projectId.toString()))
             db.delete("characters", "project_id = ?", arrayOf(projectId.toString()))
+            db.delete("series_bible", "project_id = ?", arrayOf(projectId.toString()))
             db.delete("stories", "id = ?", arrayOf(projectId.toString()))
             db.setTransactionSuccessful()
         } finally { db.endTransaction() }
