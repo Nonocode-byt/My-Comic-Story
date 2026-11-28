@@ -17,11 +17,13 @@ data class StoryProject(
     val narrator: String,
     val speed: String,
     val genres: List<String>,
+    val title: String = "",
+    val storyText: String = "",
     val updatedAt: Long = System.currentTimeMillis()
 )
 
 class StoryDatabase(context: Context) :
-    SQLiteOpenHelper(context, "my_comic_story.db", null, 1) {
+    SQLiteOpenHelper(context, "my_comic_story.db", null, 2) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -38,6 +40,8 @@ class StoryDatabase(context: Context) :
                 narrator TEXT NOT NULL,
                 speed TEXT NOT NULL,
                 genres TEXT NOT NULL,
+                title TEXT NOT NULL DEFAULT '',
+                story_text TEXT NOT NULL DEFAULT '',
                 updated_at INTEGER NOT NULL
             )
             """.trimIndent()
@@ -45,7 +49,10 @@ class StoryDatabase(context: Context) :
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        // Database migrations will be added here when the schema changes.
+        if (oldVersion < 2) {
+            db.execSQL("ALTER TABLE stories ADD COLUMN title TEXT NOT NULL DEFAULT ''")
+            db.execSQL("ALTER TABLE stories ADD COLUMN story_text TEXT NOT NULL DEFAULT ''")
+        }
     }
 
     fun save(project: StoryProject, projectId: Long?): Long {
@@ -60,6 +67,8 @@ class StoryDatabase(context: Context) :
             put("narrator", project.narrator)
             put("speed", project.speed)
             put("genres", project.genres.joinToString("\u001F"))
+            put("title", project.title)
+            put("story_text", project.storyText)
             put("updated_at", System.currentTimeMillis())
         }
 
@@ -91,6 +100,8 @@ class StoryDatabase(context: Context) :
                     speed = cursor.getString(cursor.getColumnIndexOrThrow("speed")) ?: "عادي",
                     genres = (cursor.getString(cursor.getColumnIndexOrThrow("genres")) ?: "")
                         .split("\u001F").filter { it.isNotBlank() },
+                    title = cursor.getString(cursor.getColumnIndexOrThrow("title")) ?: "",
+                    storyText = cursor.getString(cursor.getColumnIndexOrThrow("story_text")) ?: "",
                     updatedAt = cursor.getLong(cursor.getColumnIndexOrThrow("updated_at"))
                 )
             }
