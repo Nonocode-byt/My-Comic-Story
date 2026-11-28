@@ -381,6 +381,30 @@ private fun StorySetupScreen() {
 
         SectionTitle("الفصول")
         Text("قسّم الرواية إلى فصول مستقلة. كل فصل يُحفظ تلقائيًا داخل المشروع.")
+        OutlinedButton(
+            onClick = {
+                chapters = StoryOutlineBuilder.build(
+                    projectId = currentId ?: 0L,
+                    idea = idea,
+                    title = storyTitle,
+                    age = age,
+                    length = length,
+                    format = format,
+                    genres = selectedGenres.toList(),
+                    isSeries = isSeries,
+                    seriesPart = seriesPart,
+                    characters = characters
+                )
+                saveStatus = "تم إنشاء مخطط فصول مبدئي قابل للتعديل — راجعه قبل كتابة المسودة"
+            },
+            modifier = Modifier.fillMaxWidth(),
+            enabled = currentId != null && idea.isNotBlank() && chapters.none { it.content.isNotBlank() }
+        ) { Text("إنشاء مخطط فصول مبدئي") }
+        if (chapters.isEmpty()) {
+            Text("المخطط أداة تنظيم مبدئية بقوالب قابلة للتعديل، وليس نصًا مولّدًا بالذكاء الاصطناعي.")
+        } else if (chapters.all { it.content.startsWith("OUTLINE — not finished prose.") }) {
+            Text("ده مخطط مبدئي منظم. عدّل عناوين الفصول وأهدافها، وبعدها اكتب المسودة لكل فصل.")
+        }
         chapters.forEachIndexed { index, chapter ->
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
