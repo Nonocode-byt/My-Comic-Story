@@ -72,6 +72,17 @@ object StoryFolderStorage {
         return createOrReplaceFile(context, destination, fileName, "application/epub+zip")
     }
 
+    fun createDocx(context: Context, treeUri: Uri, project: StoryProject): Uri {
+        val appRoot = findOrCreateDirectory(context, treeUri, APP_FOLDER)
+        val storyName = safeName(project.title.ifBlank { project.idea.take(50) }.ifBlank { "Untitled Story" })
+        val storyFolder = findOrCreateDirectory(context, appRoot, storyName)
+        val destination = if (project.isSeries) {
+            findOrCreateDirectory(context, storyFolder, "Part " + safeName(project.seriesPart.ifBlank { "1" }))
+        } else storyFolder
+        val fileName = if (project.isSeries) "Part ${safeName(project.seriesPart)}.docx" else "Story.docx"
+        return createOrReplaceFile(context, destination, fileName, "application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+    }
+
     private fun safeName(value: String): String =
         value.trim().replace(Regex("[\\\\/:*?\"<>|]"), "_").take(80).ifBlank { "Untitled" }
 
