@@ -24,7 +24,7 @@ jobs:
           java-version: '17'
 
       - name: Generate and submit dependency graph
-        uses: gradle/actions/dependency-submission@v4
+        uses: gradle/actions/dependency-submission@v6
         with:
           gradle-version: '8.9'
           dependency-graph: generate-and-submit
