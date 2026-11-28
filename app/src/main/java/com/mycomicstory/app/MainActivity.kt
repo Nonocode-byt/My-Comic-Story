@@ -207,6 +207,7 @@ private fun StorySetupScreen() {
     }
 
     fun startNewProject() {
+        showLibrary = false
         currentId = null
         idea = ""
         storyTitle = ""
