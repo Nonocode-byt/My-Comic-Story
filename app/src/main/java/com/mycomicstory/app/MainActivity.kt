@@ -109,6 +109,9 @@ private fun StorySetupScreen() {
     var speed by remember { mutableStateOf("عادي") }
     var selectedGenres by remember { mutableStateOf(setOf("مغامرات", "فانتازيا")) }
     var currentId by remember { mutableStateOf<Long?>(null) }
+    var showLibrary by remember { mutableStateOf(true) }
+    var searchQuery by remember { mutableStateOf("") }
+    var pendingDeleteProject by remember { mutableStateOf<StoryProject?>(null) }
     var projects by remember { mutableStateOf(emptyList<StoryProject>()) }
     var saveStatus by remember { mutableStateOf("الحفظ المحلي مفعّل") }
     var validationReport by remember { mutableStateOf<StoryValidationReport?>(null) }
@@ -141,6 +144,8 @@ private fun StorySetupScreen() {
         "تاريخ", "أبطال خارقون", "تعليمية", "حيوانات وطبيعة", "أساطير",
         "دراما", "سفر واستكشاف", "رعب خفيف", "رومانسية مناسبة للعمر"
     )
+
+    fun chaptersCount(projectId: Long): Int = database.getChapters(projectId).size
 
     LaunchedEffect(Unit) {
         projects = withContext(Dispatchers.IO) { database.getAll() }
@@ -223,6 +228,7 @@ private fun StorySetupScreen() {
     }
 
     fun openProject(project: StoryProject) {
+        showLibrary = false
         chapters = database.getChapters(project.id)
         characters = database.getCharacters(project.id)
         seriesBible = database.getSeriesBible(project.id)
@@ -244,11 +250,98 @@ private fun StorySetupScreen() {
         saveStatus = "تم فتح المشروع"
     }
 
+    if (showLibrary) {
+        Column(
+            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Text("My Comic Story", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            Text("مكتبة مشاريعك — كل قصصك ورواياتك في مكان واحد")
+            Button(onClick = { startNewProject() }, modifier = Modifier.fillMaxWidth()) {
+                Text("+ إنشاء مشروع جديد")
+            }
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                label = { Text("ابحث باسم القصة أو الفكرة أو المؤلف") }
+            )
+            Text("المشاريع المحفوظة: ${projects.size}", fontWeight = FontWeight.SemiBold)
+            val visibleProjects = projects.filter { project ->
+                val query = searchQuery.trim()
+                query.isBlank() || listOf(project.title, project.idea, project.author, project.format)
+                    .any { it.contains(query, ignoreCase = true) }
+            }
+            if (visibleProjects.isEmpty()) {
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(if (projects.isEmpty()) "لسه مفيش مشاريع محفوظة" else "مفيش نتائج مطابقة للبحث")
+                        Text(if (projects.isEmpty()) "ابدأ أول قصة ليك من زر إنشاء مشروع جديد." else "جرّب كلمة بحث مختلفة.")
+                    }
+                }
+            } else {
+                visibleProjects.forEach { project ->
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (project.coverImageUri.isNotBlank()) {
+                                AndroidView(
+                                    factory = { ctx -> ImageView(ctx).apply {
+                                        scaleType = ImageView.ScaleType.CENTER_CROP
+                                        setImageURI(Uri.parse(project.coverImageUri))
+                                    } },
+                                    update = { view -> view.setImageURI(Uri.parse(project.coverImageUri)) },
+                                    modifier = Modifier.fillMaxWidth().height(150.dp)
+                                )
+                            }
+                            Text(
+                                project.title.ifBlank { project.idea.replace("\\n", " ").take(72).ifBlank { "مشروع بدون عنوان" } },
+                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                            Text("المؤلف: ${project.author.ifBlank { "غير محدد" }}")
+                            Text("${project.format} • ${project.age} • ${project.length}")
+                            Text(if (project.isSeries) "سلسلة — الجزء ${project.seriesPart}" else "قصة مستقلة")
+                            Text("آخر تعديل: " + java.text.SimpleDateFormat("yyyy/MM/dd  HH:mm", java.util.Locale.getDefault()).format(java.util.Date(project.updatedAt)))
+                            Text("عدد الفصول: " + chaptersCount(project.id))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(onClick = { openProject(project) }) { Text("فتح المشروع") }
+                                TextButton(onClick = { pendingDeleteProject = project }) { Text("حذف") }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        pendingDeleteProject?.let { project ->
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { pendingDeleteProject = null },
+                title = { Text("تأكيد حذف المشروع") },
+                text = { Text("هل أنت متأكد من حذف «${project.title.ifBlank { project.idea.take(50) }}» وكل الفصول والشخصيات المرتبطة به؟") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        pendingDeleteProject = null
+                        scope.launch {
+                            withContext(Dispatchers.IO) { database.delete(project.id) }
+                            projects = withContext(Dispatchers.IO) { database.getAll() }
+                            if (currentId == project.id) startNewProject()
+                        }
+                    }) { Text("حذف المشروع") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { pendingDeleteProject = null }) { Text("إلغاء") }
+                }
+            )
+        }
+    } else {
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Text("My Comic Story", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("تحرير المشروع", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            TextButton(onClick = { showLibrary = true; projects = database.getAll() }) { Text("المكتبة") }
+        }
         Text("استوديو إنشاء القصص والروايات وتجهيزها للنشر", style = MaterialTheme.typography.bodyLarge)
 
         Card(
@@ -804,6 +897,7 @@ private fun StorySetupScreen() {
             Text("بدء مشروع جديد")
         }
         Spacer(Modifier.height(8.dp))
+    }
     }
 }
 
