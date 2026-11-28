@@ -46,7 +46,27 @@ object StoryFolderStorage {
         }
         writeFile(context, destination, "Story.txt", "text/plain", manuscript)
         if (project.coverImageUri.isNotBlank()) {
-            copyFile(context, Uri.parse(project.coverImageUri), destination, "Cover.jpg", "image/jpeg")
+            val coverUri = Uri.parse(project.coverImageUri)
+            val detectedMime = resolver.getType(coverUri)?.substringBefore(';')
+            val extension = when (detectedMime) {
+                "image/png" -> "png"
+                "image/webp" -> "webp"
+                "image/gif" -> "gif"
+                "image/jpeg", "image/jpg" -> "jpg"
+                else -> when (coverUri.lastPathSegment?.substringAfterLast('.', "")?.lowercase()) {
+                    "png" -> "png"
+                    "webp" -> "webp"
+                    "gif" -> "gif"
+                    else -> "jpg"
+                }
+            }
+            val coverMime = when (extension) {
+                "png" -> "image/png"
+                "webp" -> "image/webp"
+                "gif" -> "image/gif"
+                else -> "image/jpeg"
+            }
+            copyFile(context, coverUri, destination, "Cover.$extension", coverMime)
         }
     }
 
