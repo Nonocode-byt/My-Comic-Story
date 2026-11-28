@@ -16,8 +16,20 @@ A private Android production studio for creating original English-language comic
 ## Important limitations
 The app cannot guarantee error-free writing, KDP acceptance, sales, or unlimited free AI generation. Every manuscript requires final human approval. Online providers, if any, must disclose their data handling and free-tier limits. Audio-file export depends on the capabilities of the installed speech engine.
 
-## Current status
-The repository currently contains an early Android/Compose scaffold. The project setup screen is the first implementation milestone; the full creation, editing, export, and publishing workflow is not complete yet.
+## Release readiness
+The project is under active development and is **not release-ready**. The current implementation is an early foundation; the full creation, editing, export, and publishing workflow is not complete.
 
-## Build
-Open the project in Android Studio and sync Gradle. Automated build checks will be added as the project foundation is completed.
+The [Release Checklist](docs/RELEASE_CHECKLIST.md) is the single source of truth for implemented features, automated checks, device verification, outstanding blockers, and release decisions. A feature is not considered complete merely because the project builds.
+
+## Automated checks
+GitHub Actions runs on pushes to `main`, pull requests targeting `main`, and manual dispatch. It runs unit tests before assembling the debug APK, then uploads the APK as a 30-day artifact. A failed test, build, or missing APK fails the workflow.
+
+See [Android build workflow](.github/workflows/android-build.yml) and the [Release Checklist](docs/RELEASE_CHECKLIST.md).
+
+## Build locally
+Open the project in Android Studio and sync Gradle. To run the same main checks locally:
+
+```bash
+gradle --no-daemon testDebugUnitTest
+gradle --no-daemon assembleDebug
+```
