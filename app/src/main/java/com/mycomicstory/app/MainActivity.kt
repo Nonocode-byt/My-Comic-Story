@@ -562,6 +562,10 @@ private fun StorySetupScreen() {
                 },
                 modifier = Modifier.fillMaxWidth()
             ) { Text("نسخ Prompt الفصل") }
+            OutlinedButton(
+                onClick = { sharePrompt(context, "Chapter Draft Prompt", chapterPrompt) },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("مشاركة Prompt الفصل مع أداة AI") }
         }
         OutlinedButton(
             onClick = { chapters = chapters + StoryChapter(projectId = currentId ?: 0L, title = "Chapter ${chapters.size + 1}", content = "", position = chapters.size) },
@@ -761,6 +765,12 @@ private fun StorySetupScreen() {
             ) {
                 Text("نسخ Prompt")
             }
+            OutlinedButton(
+                onClick = { sharePrompt(context, "My Comic Story Prompt", storyPrompt) },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("مشاركة Prompt مع أداة AI")
+            }
         }
 
         Card(modifier = Modifier.fillMaxWidth()) {
@@ -779,6 +789,17 @@ private fun StorySetupScreen() {
     }
 }
 
+
+private fun sharePrompt(context: android.content.Context, subject: String, prompt: String) {
+    val sendIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(android.content.Intent.EXTRA_SUBJECT, subject)
+        putExtra(android.content.Intent.EXTRA_TEXT, prompt)
+    }
+    context.startActivity(
+        android.content.Intent.createChooser(sendIntent, "اختار أداة الذكاء الاصطناعي")
+    )
+}
 
 @Composable
 private fun CoverPreview(title: String, author: String, imageUri: String, style: String) {
