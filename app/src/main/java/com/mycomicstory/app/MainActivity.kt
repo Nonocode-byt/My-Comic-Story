@@ -1,9 +1,14 @@
 package com.mycomicstory.app
 
 import android.os.Bundle
+import android.net.Uri
+import android.widget.ImageView
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -28,6 +33,8 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -79,6 +86,14 @@ private fun StorySetupScreen() {
     var idea by remember { mutableStateOf("") }
     var storyTitle by remember { mutableStateOf("") }
     var storyText by remember { mutableStateOf("") }
+    var coverImageUri by remember { mutableStateOf("") }
+    var coverStyle by remember { mutableStateOf("Classic") }
+    val coverPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            try { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { }
+            coverImageUri = uri.toString()
+        }
+    }
     var chapters by remember { mutableStateOf(listOf<StoryChapter>()) }
     var characters by remember { mutableStateOf(listOf<StoryCharacter>()) }
     var author by remember { mutableStateOf(preferences.getString("default_author", "") ?: "") }
@@ -123,14 +138,14 @@ private fun StorySetupScreen() {
         preferences.edit().putString("default_author", author).apply()
     }
 
-    LaunchedEffect(idea, storyTitle, storyText, author, age, format, length, isSeries, narration, narrator, speed, selectedGenres, currentId) {
+    LaunchedEffect(idea, storyTitle, storyText, coverImageUri, coverStyle, author, age, format, length, isSeries, narration, narrator, speed, selectedGenres, currentId) {
         if (idea.isNotBlank() && author.isNotBlank() && selectedGenres.isNotEmpty()) {
             delay(800)
             val project = StoryProject(
                 idea = idea, author = author, age = age, format = format, length = length,
                 isSeries = isSeries, narration = narration, narrator = narrator,
                 speed = speed, genres = selectedGenres.toList(),
-                title = storyTitle, storyText = storyText
+                title = storyTitle, storyText = storyText, coverImageUri = coverImageUri, coverStyle = coverStyle
             )
             val savedId = withContext(Dispatchers.IO) { database.save(project, currentId) }
             currentId = savedId
@@ -146,6 +161,8 @@ private fun StorySetupScreen() {
         idea = ""
         storyTitle = ""
         storyText = ""
+        coverImageUri = ""
+        coverStyle = "Classic"
         chapters = emptyList()
         characters = emptyList()
         age = "9–12 سنة"
@@ -166,6 +183,8 @@ private fun StorySetupScreen() {
         idea = project.idea
         storyTitle = project.title
         storyText = project.storyText
+        coverImageUri = project.coverImageUri
+        coverStyle = project.coverStyle
         author = project.author
         age = project.age
         format = project.format
@@ -246,6 +265,17 @@ private fun StorySetupScreen() {
             label = { Text("اسم المؤلف") },
             supportingText = { Text("يتم حفظه كاسم افتراضي للمشروعات القادمة.") }
         )
+
+        SectionTitle("تصميم غلاف القصة")
+        Text("اختار صورة من جهازك، وحدد شكل الغلاف. العنوان واسم المؤلف يظهران في المعاينة.")
+        OutlinedButton(onClick = { coverPicker.launch(arrayOf("image/*")) }, modifier = Modifier.fillMaxWidth()) {
+            Text(if (coverImageUri.isBlank()) "اختيار صورة الغلاف" else "تغيير صورة الغلاف")
+        }
+        if (coverImageUri.isNotBlank()) {
+            TextButton(onClick = { coverImageUri = "" }) { Text("إزالة صورة الغلاف") }
+        }
+        ChoiceField("نمط الغلاف", coverStyle, listOf("Classic", "Fantasy", "Adventure", "Mystery")) { coverStyle = it }
+        CoverPreview(title = storyTitle, author = author, imageUri = coverImageUri, style = coverStyle)
 
         SectionTitle("محرر القصة")
         Text("اكتب أو الصق نص القصة باللغة الإنجليزية. المحرر يحفظ النص تلقائيًا؛ إنشاء النص بالذكاء الاصطناعي لم يُفعّل بعد.")
@@ -381,6 +411,38 @@ private fun StorySetupScreen() {
             Text("بدء مشروع جديد")
         }
         Spacer(Modifier.height(8.dp))
+    }
+}
+
+
+@Composable
+private fun CoverPreview(title: String, author: String, imageUri: String, style: String) {
+    val background = when (style) {
+        "Fantasy" -> Color(0xFF26345D)
+        "Adventure" -> Color(0xFF8A4B24)
+        "Mystery" -> Color(0xFF292929)
+        else -> Color(0xFF315B58)
+    }
+    Box(
+        modifier = Modifier.fillMaxWidth().height(420.dp).background(background).padding(12.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        if (imageUri.isNotBlank()) {
+            AndroidView(
+                factory = { ctx -> ImageView(ctx).apply { scaleType = ImageView.ScaleType.CENTER_CROP; setImageURI(Uri.parse(imageUri)) } },
+                update = { view -> view.setImageURI(Uri.parse(imageUri)) },
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+        Column(
+            modifier = Modifier.fillMaxSize().background(Color(0x88000000)).padding(20.dp),
+            verticalArrangement = Arrangement.SpaceBetween,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text("A STORY", color = Color.White, style = MaterialTheme.typography.labelLarge)
+            Text(title.ifBlank { "YOUR STORY TITLE" }, color = Color.White, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            Text("by " + author.ifBlank { "AUTHOR NAME" }, color = Color.White, style = MaterialTheme.typography.titleMedium)
+        }
     }
 }
 
