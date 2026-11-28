@@ -111,6 +111,7 @@ private fun StorySetupScreen() {
     var projects by remember { mutableStateOf(emptyList<StoryProject>()) }
     var saveStatus by remember { mutableStateOf("الحفظ المحلي مفعّل") }
     var validationReport by remember { mutableStateOf<StoryValidationReport?>(null) }
+    var chapterValidationReport by remember { mutableStateOf<Pair<Int, StoryValidationReport>?>(null) }
     var storyPrompt by remember { mutableStateOf("") }
     var chapterPrompt by remember { mutableStateOf("") }
     var watermarkEnabled by remember { mutableStateOf(preferences.getBoolean("watermark_enabled", true)) }
@@ -445,7 +446,31 @@ private fun StorySetupScreen() {
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("تجهيز Prompt لكتابة الفصل ده") }
-                    TextButton(onClick = { chapters = chapters.filterIndexed { i, _ -> i != index } }) {
+                    OutlinedButton(
+                        onClick = {
+                            chapterValidationReport = index to StoryValidator.validateChapter(
+                                chapterIndex = index,
+                                chapter = chapter,
+                                previousChapters = chapters.take(index),
+                                nextChapters = chapters.drop(index + 1)
+                            )
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("فحص جودة الفصل ده") }
+                    if (chapterValidationReport?.first == index) {
+                        val report = chapterValidationReport!!.second
+                        Text("نتيجة فحص الفصل: ${report.wordCount} كلمة | ${report.blockerCount} مشكلات أساسية | ${report.warningCount} ملاحظات")
+                        report.issues.forEach { issue ->
+                            Text("[${issue.severity.label}] ${issue.category}: ${issue.message}")
+                            if (issue.suggestion.isNotBlank()) {
+                                Text("الاقتراح: ${issue.suggestion}", style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                    TextButton(onClick = {
+                        chapterValidationReport = null
+                        chapters = chapters.filterIndexed { i, _ -> i != index }
+                    }) {
                         Text("حذف الفصل")
                     }
                 }
