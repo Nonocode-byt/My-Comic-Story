@@ -131,6 +131,83 @@ object StoryValidator {
         return StoryValidationReport(issues, wordCount)
     }
 
+
+    /**
+     * Local heuristic checks for one chapter and its neighboring context.
+     * This does not assess semantic plot logic or prove originality.
+     */
+    fun validateChapter(
+        chapterIndex: Int,
+        chapter: StoryChapter,
+        previousChapters: List<StoryChapter>,
+        nextChapters: List<StoryChapter>
+    ): StoryValidationReport {
+        val issues = mutableListOf<StoryValidationIssue>()
+        val text = chapter.content
+        val wordCount = Regex("[A-Za-z]+(?:['’-][A-Za-z]+)*").findAll(text).count()
+
+        if (chapter.title.isBlank()) {
+            issues += issue(StoryValidationIssue.Severity.WARNING, "عنوان الفصل",
+                "الفصل ${chapterIndex + 1} من غير عنوان.", "أضف عنوانًا واضحًا باللغة الإنجليزية.")
+        }
+        if (text.isBlank()) {
+            issues += issue(StoryValidationIssue.Severity.BLOCKER, "محتوى الفصل",
+                "الفصل فارغ.", "اكتب مسودة الفصل قبل الانتقال للفصل التالي.")
+        }
+
+        val paragraphs = text.split(Regex("\\n\\s*\\n+"))
+            .map { it.trim().lowercase().replace(Regex("\\s+"), " ") }
+            .filter { it.length >= 40 }
+        if (paragraphs.groupingBy { it }.eachCount().any { it.value > 1 }) {
+            issues += issue(StoryValidationIssue.Severity.WARNING, "تكرار داخل الفصل",
+                "فيه فقرات مكررة داخل الفصل.", "راجع الفقرات المتكررة واحذف النسخ غير المقصودة.")
+        }
+
+        val previousParagraphs = previousChapters.flatMap { prior ->
+            prior.content.split(Regex("\\n\\s*\\n+"))
+                .map { it.trim().lowercase().replace(Regex("\\s+"), " ") }
+                .filter { it.length >= 40 }
+        }.toSet()
+        if (paragraphs.any { it in previousParagraphs }) {
+            issues += issue(StoryValidationIssue.Severity.WARNING, "التكرار بين الفصول",
+                "فيه فقرة مطابقة لفقرة في فصل سابق.", "تأكد إن إعادة الفقرة مقصودة وليست تكرارًا بالخطأ.")
+        }
+
+        val sentences = Regex("[^.!?]+[.!?]").findAll(text)
+            .map { it.value.trim().lowercase().replace(Regex("[^a-z0-9 ]"), "").replace(Regex("\\s+"), " ") }
+            .filter { it.length >= 24 }
+            .toList()
+        if (sentences.groupingBy { it }.eachCount().any { it.value > 1 }) {
+            issues += issue(StoryValidationIssue.Severity.WARNING, "الجمل المتكررة",
+                "تم العثور على جمل متكررة داخل الفصل.", "راجع التكرار وتأكد إنه مقصود.")
+        }
+
+        if (Regex("\\b(TODO|TBD|PLACEHOLDER|INSERT HERE)\\b|\\[[^]]{1,40}\\]", RegexOption.IGNORE_CASE).containsMatchIn(text)) {
+            issues += issue(StoryValidationIssue.Severity.WARNING, "عناصر غير مكتملة",
+                "قد يحتوي الفصل على Placeholder أو ملاحظة مؤقتة.", "استبدل الملاحظات المؤقتة بنص نهائي.")
+        }
+        if (text.startsWith("OUTLINE — not finished prose.")) {
+            issues += issue(StoryValidationIssue.Severity.BLOCKER, "المسودة",
+                "المحتوى ما زال مخططًا مبدئيًا وليس فصلًا مكتوبًا.", "اكتب المسودة الكاملة للفصل قبل اعتماده.")
+        }
+        if (Regex(" {2,}|\\s+[,.!?;:]|[,.!?;:][A-Za-z]").containsMatchIn(text)) {
+            issues += issue(StoryValidationIssue.Severity.WARNING, "التنسيق",
+                "راجع المسافات وعلامات الترقيم في الفصل.", "استخدم مسافة واحدة، ولا تضع مسافة قبل علامة الترقيم.")
+        }
+
+        issues += issue(StoryValidationIssue.Severity.INFO, "نطاق الفحص",
+            "الفحص محلي ويكشف أنماطًا نصية واضحة فقط؛ لا يحكم على منطق الحبكة أو جودة الأدب بشكل كامل.",
+            "راجع اتصال الأحداث ودوافع الشخصيات يدويًا.")
+        issues += issue(StoryValidationIssue.Severity.INFO, "الفصول التالية",
+            if (nextChapters.isEmpty()) "ده آخر فصل في المخطط الحالي." else "عدد الفصول التالية في المخطط: ${nextChapters.size}.",
+            "تأكد إن نهاية الفصل تمهّد منطقيًا لما بعده دون حرق أحداث غير لازمة.")
+        if (wordCount > 0) {
+            issues += issue(StoryValidationIssue.Severity.INFO, "حجم الفصل",
+                "عدد الكلمات في الفصل: $wordCount.", "قارنه بإيقاع القصة والطول المستهدف.")
+        }
+        return StoryValidationReport(issues, wordCount)
+    }
+
     private fun issue(
         severity: StoryValidationIssue.Severity,
         category: String,
