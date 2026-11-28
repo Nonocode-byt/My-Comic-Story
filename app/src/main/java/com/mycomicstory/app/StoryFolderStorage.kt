@@ -146,6 +146,14 @@ object StoryFolderStorage {
         }
     }
 
+    fun discardExport(context: Context, target: ExportTarget) {
+        try {
+            DocumentsContract.deleteDocument(context.contentResolver, target.temporaryUri)
+        } catch (_: Exception) {
+            // Best-effort cleanup; a failed temporary cleanup must not mask the export error.
+        }
+    }
+
     private fun findDocument(context: Context, parent: Uri, name: String): Uri? {
         val resolver = context.contentResolver
         val parentId = DocumentsContract.getDocumentId(parent)
