@@ -55,6 +55,29 @@ class ChapterDraftPromptBuilderTest {
         }
     }
 
+    @Test
+    fun includesUserMaintainedSeriesBibleAsReferenceContext() {
+        val bible = SeriesBible(
+            worldSetting = "The city floats above a permanent cloud sea.",
+            worldRules = "Magic only works when two people agree.",
+            timeline = "The signal appeared three days before the festival.",
+            characterRelationships = "Nora trusts Eli but doubts the Council.",
+            establishedEvents = "The western bridge collapsed in Part 1.",
+            unresolvedThreads = "The sender of the coded signal is unknown.",
+            terminology = "Use Skybound for citizens of the upper city."
+        )
+        val prompt = ChapterDraftPromptBuilder.build(
+            chapterIndex = 1, chapters = chapters, title = "Signal", idea = "A strange message",
+            age = "13–17", format = "رواية نصية", genres = listOf("غموض"),
+            isSeries = true, seriesPart = "2", characters = emptyList(),
+            existingManuscript = "", seriesBible = bible
+        )
+        assertTrue(prompt.contains("SERIES BIBLE — USER-EDITED CONTINUITY REFERENCE"))
+        assertTrue(prompt.contains("The city floats above a permanent cloud sea."))
+        assertTrue(prompt.contains("The western bridge collapsed in Part 1."))
+        assertTrue(prompt.contains("The sender of the coded signal is unknown."))
+    }
+
     private fun buildPrompt(index: Int = 1, format: String = "رواية نصية") =
         ChapterDraftPromptBuilder.build(
             chapterIndex = index, chapters = chapters, title = "Signal", idea = "A strange message",
