@@ -67,6 +67,9 @@ object StoryFolderStorage {
                 else -> "image/jpeg"
             }
             copyFile(context, coverUri, destination, "Cover.$extension", coverMime)
+            deleteObsoleteCoverFiles(context, destination, "Cover.$extension")
+        } else {
+            deleteObsoleteCoverFiles(context, destination)
         }
     }
 
@@ -101,6 +104,29 @@ object StoryFolderStorage {
         } else storyFolder
         val fileName = if (project.isSeries) "Part ${safeName(project.seriesPart)}.docx" else "Story.docx"
         return createOrReplaceFile(context, destination, fileName, "application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+    }
+
+    private fun deleteObsoleteCoverFiles(context: Context, parent: Uri, keepName: String? = null) {
+        val resolver = context.contentResolver
+        val parentId = DocumentsContract.getDocumentId(parent)
+        val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(parent, parentId)
+        val projection = arrayOf(
+            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            DocumentsContract.Document.COLUMN_DISPLAY_NAME
+        )
+        val coverNames = setOf("Cover.jpg", "Cover.png", "Cover.webp", "Cover.gif")
+        val obsolete = mutableListOf<Uri>()
+        resolver.query(childrenUri, projection, null, null, null)?.use { cursor ->
+            val idCol = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+            val nameCol = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+            while (cursor.moveToNext()) {
+                val name = cursor.getString(nameCol)
+                if (name in coverNames && name != keepName) {
+                    obsolete += DocumentsContract.buildDocumentUriUsingTree(parent, cursor.getString(idCol))
+                }
+            }
+        }
+        obsolete.forEach { DocumentsContract.deleteDocument(resolver, it) }
     }
 
     private fun safeName(value: String): String =
