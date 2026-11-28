@@ -16,7 +16,8 @@ object ChapterDraftPromptBuilder {
         isSeries: Boolean,
         seriesPart: String,
         characters: List<StoryCharacter>,
-        existingManuscript: String
+        existingManuscript: String,
+        seriesBible: SeriesBible? = null
     ): String {
         require(chapterIndex in chapters.indices) { "Selected chapter does not exist." }
         val selected = chapters[chapterIndex]
@@ -60,6 +61,9 @@ object ChapterDraftPromptBuilder {
             appendLine()
             appendLine("CHARACTER BIBLE")
             appendLine(cast)
+            appendLine()
+            appendLine("SERIES CONTINUITY REFERENCE")
+            appendLine(seriesBible?.toPromptContext()?.ifBlank { "No Series Bible notes supplied." } ?: "No Series Bible notes supplied.")
             appendLine()
             appendLine("EXISTING MANUSCRIPT — REFERENCE ONLY")
             appendLine(existingManuscript.trim().ifBlank { "No manuscript text supplied yet." })
