@@ -1,0 +1,78 @@
+# Release Checklist — My Comic Story
+
+This file is the single source of truth for release readiness. Update it whenever a feature changes. A checkbox may be marked complete only when the implementation exists, the relevant automated checks pass, and the stated manual checks have been performed. A successful CI build alone does not prove the app works correctly on a physical device.
+
+**Current release status: NOT READY — active development**
+
+## 1. Automated quality gates
+
+- [x] GitHub Actions runs on pushes to `main`, pull requests targeting `main`, and manual dispatch.
+- [x] CI runs `testDebugUnitTest` before `assembleDebug`.
+- [x] CI uploads the debug APK and fails if the APK artifact is missing.
+- [x] CI uses limited repository permissions, a job timeout, and concurrency control.
+- [x] Latest verified run for the hardened workflow: [run 46111879412](https://github.com/Nonocode-byt/My-Comic-Story/actions/runs/46111879412). Unit tests, APK assembly, and artifact upload succeeded. GitHub's final cleanup state was still in progress at the time of verification.
+- [ ] Add tests for StoryPromptBuilder and all future core business logic.
+- [ ] Add static analysis / lint checks and make failures block release.
+- [ ] Verify the final workflow conclusion is `success` after cleanup steps finish.
+
+## 2. Implemented foundation (not yet device-verified)
+
+- [x] Arabic RTL Compose interface and project setup foundation.
+- [x] Local story/project storage and autosave foundation.
+- [x] Chapters and character records/editing foundation.
+- [x] Cover selection and preview foundation.
+- [x] PDF export and configurable author watermark foundation.
+- [x] External folder selection and story-file organization foundation.
+- [x] Local StoryValidator with initial unit tests.
+- [x] StoryPromptBuilder for preparing an English story-generation prompt.
+- [ ] Verify each listed feature on a physical Android device and record device/OS/results.
+
+## 3. Story creation and editorial quality
+
+- [x] Build a structured English prompt from story settings, genres, characters, chapters, and existing manuscript.
+- [ ] Connect a real story-generation provider or clearly scoped offline generation workflow.
+- [ ] Confirm provider pricing/free-tier limits, terms, privacy, and data handling before integration.
+- [ ] Implement outline-first and chapter-by-chapter drafting with user approval.
+- [ ] Implement series bible and continuity tracking across installments.
+- [ ] Expand grammar, repetition, consistency, plot-logic, and character checks.
+- [ ] Add final proofreading and human-review workflow.
+- [ ] Never label heuristic checks as proof of global originality or guaranteed publication quality.
+
+## 4. Export and publishing readiness
+
+- [x] Initial PDF export foundation.
+- [ ] Validate PDF layout, page breaks, cover, watermark, fonts, and long manuscripts.
+- [ ] Implement and validate EPUB export.
+- [ ] Implement and validate DOCX export.
+- [ ] Validate age-appropriate content and metadata for the selected audience.
+- [ ] Add Amazon KDP preflight guidance and verify current formatting requirements before release.
+- [ ] Test exported files in appropriate readers/viewers and inspect sample pages.
+- [ ] Confirm the author explicitly approves the final manuscript and cover.
+
+## 5. Device, privacy, and release checks
+
+- [ ] Install and launch the APK on a physical Android device.
+- [ ] Test create, edit, autosave, close/reopen, delete, and recovery flows.
+- [ ] Test storage permissions, folder selection, and export destinations.
+- [ ] Test offline behavior and all network-dependent behavior.
+- [ ] Confirm no manuscript is uploaded without clear user consent.
+- [ ] Check crashes, accessibility, RTL layout, and small-screen behavior.
+- [ ] Produce a release build only after all required gates pass.
+- [ ] Verify release artifact, version, and installation before calling the app release-ready.
+
+## 6. Release decision
+
+A release is **READY** only when all required items in sections 1, 4, and 5 are complete, all blocking defects are resolved, and the final CI run succeeds. Otherwise keep the status **NOT READY** and list outstanding blockers below.
+
+### Current blockers / next actions
+
+1. Finish and verify the current story-generation workflow; prompt preparation is not AI story generation.
+2. Add automated tests for StoryPromptBuilder and extend StoryValidator coverage.
+3. Perform physical-device testing; no device test is claimed yet.
+4. Implement and validate EPUB/DOCX and the remaining publishing workflow.
+
+### Verification log
+
+| Date (UTC) | Commit / run | Result |
+|---|---|---|
+| 2026-11-28 | Workflow run [46111879412](https://github.com/Nonocode-byt/My-Comic-Story/actions/runs/46111879412) | Unit tests, debug APK assembly, and artifact upload succeeded; final workflow cleanup was still running when checked. |
