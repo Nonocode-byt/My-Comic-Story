@@ -43,7 +43,7 @@ jobs:
 
       - name: Upload static analysis reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: My-Comic-Story-static-analysis
           path: |
@@ -57,7 +57,7 @@ jobs:
         run: gradle --no-daemon assembleDebug
 
       - name: Upload debug APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: My-Comic-Story-debug
           path: app/build/outputs/apk/debug/app-debug.apk
