@@ -33,6 +33,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.LaunchedEffect
@@ -40,7 +41,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -48,10 +52,37 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+
+private val draftDatabaseMutex = Mutex()
+
+private data class ProjectDraftSnapshot(
+    val projectId: Long?,
+    val project: StoryProject,
+    val chapters: List<StoryChapter>,
+    val characters: List<StoryCharacter>,
+    val seriesBible: SeriesBible
+)
+
+private fun persistDraftToDatabase(database: StoryDatabase, draft: ProjectDraftSnapshot): Long {
+    val id = database.save(draft.project, draft.projectId)
+    if (id <= 0) error("Unable to save the story project.")
+    database.replaceChapters(id, draft.chapters)
+    database.replaceCharacters(id, draft.characters)
+    database.saveSeriesBible(id, draft.seriesBible)
+    return id
+}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -83,11 +114,11 @@ private fun StorySetupScreen() {
     }
     val scope = rememberCoroutineScope()
 
-    var idea by remember { mutableStateOf("") }
-    var storyTitle by remember { mutableStateOf("") }
-    var storyText by remember { mutableStateOf("") }
-    var coverImageUri by remember { mutableStateOf("") }
-    var coverStyle by remember { mutableStateOf("Classic") }
+    var idea by rememberSaveable { mutableStateOf("") }
+    var storyTitle by rememberSaveable { mutableStateOf("") }
+    var storyText by rememberSaveable { mutableStateOf("") }
+    var coverImageUri by rememberSaveable { mutableStateOf("") }
+    var coverStyle by rememberSaveable { mutableStateOf("Classic") }
     val coverPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             try { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { }
@@ -97,21 +128,25 @@ private fun StorySetupScreen() {
     var chapters by remember { mutableStateOf(listOf<StoryChapter>()) }
     var characters by remember { mutableStateOf(listOf<StoryCharacter>()) }
     var seriesBible by remember { mutableStateOf(SeriesBible()) }
-    var author by remember { mutableStateOf(preferences.getString("default_author", "") ?: "") }
-    var age by remember { mutableStateOf("9–12 سنة") }
-    var format by remember { mutableStateOf("قصة مصوّرة") }
-    var length by remember { mutableStateOf("متوسطة") }
-    var isSeries by remember { mutableStateOf(false) }
-    var seriesPart by remember { mutableStateOf("1") }
-    var folderTreeUri by remember { mutableStateOf(preferences.getString("story_folder_tree_uri", null) ?: "") }
-    var narration by remember { mutableStateOf(true) }
-    var narrator by remember { mutableStateOf("صوت رجل") }
-    var speed by remember { mutableStateOf("عادي") }
-    var selectedGenres by remember { mutableStateOf(setOf("مغامرات", "فانتازيا")) }
-    var currentId by remember { mutableStateOf<Long?>(null) }
-    var showLibrary by remember { mutableStateOf(true) }
-    var searchQuery by remember { mutableStateOf("") }
+    var author by rememberSaveable { mutableStateOf(preferences.getString("default_author", "") ?: "") }
+    var age by rememberSaveable { mutableStateOf("9–12 سنة") }
+    var format by rememberSaveable { mutableStateOf("قصة مصوّرة") }
+    var length by rememberSaveable { mutableStateOf("متوسطة") }
+    var isSeries by rememberSaveable { mutableStateOf(false) }
+    var seriesPart by rememberSaveable { mutableStateOf("1") }
+    var folderTreeUri by rememberSaveable { mutableStateOf(preferences.getString("story_folder_tree_uri", null) ?: "") }
+    var narration by rememberSaveable { mutableStateOf(true) }
+    var narrator by rememberSaveable { mutableStateOf("صوت رجل") }
+    var speed by rememberSaveable { mutableStateOf("عادي") }
+    val genreSaver = listSaver<Set<String>, String>(save = { it.toList() }, restore = { it.toSet() })
+    var selectedGenres by rememberSaveable(stateSaver = genreSaver) { mutableStateOf(setOf("مغامرات", "فانتازيا")) }
+    var currentId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var editorStateReady by rememberSaveable { mutableStateOf(false) }
+    var projectTransitionInProgress by remember { mutableStateOf(false) }
+    var showLibrary by rememberSaveable { mutableStateOf(true) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
     var pendingDeleteProject by remember { mutableStateOf<StoryProject?>(null) }
+    var chapterCounts by remember { mutableStateOf<Map<Long, Int>>(emptyMap()) }
     var projects by remember { mutableStateOf(emptyList<StoryProject>()) }
     var saveStatus by remember { mutableStateOf("الحفظ المحلي مفعّل") }
     var validationReport by remember { mutableStateOf<StoryValidationReport?>(null) }
@@ -145,69 +180,93 @@ private fun StorySetupScreen() {
         "دراما", "سفر واستكشاف", "رعب خفيف", "رومانسية مناسبة للعمر"
     )
 
-    fun chaptersCount(projectId: Long): Int = database.getChapters(projectId).size
+    fun draftSnapshot() = ProjectDraftSnapshot(
+        projectId = currentId,
+        project = StoryProject(
+            idea = idea, author = author, age = age, format = format, length = length,
+            isSeries = isSeries, narration = narration, narrator = narrator, speed = speed,
+            genres = selectedGenres.toList(), title = storyTitle, storyText = storyText,
+            coverImageUri = coverImageUri, coverStyle = coverStyle, seriesPart = seriesPart
+        ),
+        chapters = chapters.toList(),
+        characters = characters.toList(),
+        seriesBible = seriesBible
+    )
+    val latestDraft = rememberUpdatedState(draftSnapshot())
 
-    LaunchedEffect(Unit) {
+    suspend fun persistCurrentDraft(force: Boolean = false): Long? {
+        val hasContent = idea.isNotBlank() || storyTitle.isNotBlank() || storyText.isNotBlank() ||
+            coverImageUri.isNotBlank() || chapters.isNotEmpty() || characters.isNotEmpty() ||
+            seriesBible.toPromptContext().isNotBlank()
+        if (!force && currentId == null && (idea.isBlank() || author.isBlank())) return currentId
+        if (force && currentId == null && !hasContent) return null
+
+        val snapshot = draftSnapshot()
+        val selectedFolder = folderTreeUri
+        val (savedId, folderError) = draftDatabaseMutex.withLock {
+            withContext(Dispatchers.IO) {
+                val id = persistDraftToDatabase(database, snapshot)
+                val error = if (selectedFolder.isNotBlank()) {
+                    try {
+                        StoryFolderStorage.saveProject(
+                            context, Uri.parse(selectedFolder), snapshot.project.copy(id = id),
+                            snapshot.chapters, snapshot.characters
+                        )
+                        null
+                    } catch (failure: Exception) {
+                        failure.localizedMessage ?: "خطأ"
+                    }
+                } else null
+                id to error
+            }
+        }
+        currentId = savedId
         projects = withContext(Dispatchers.IO) { database.getAll() }
-    }
-    LaunchedEffect(currentId, chapters) {
-        val projectId = currentId
-        if (projectId != null) {
-            delay(600)
-            withContext(Dispatchers.IO) { database.replaceChapters(projectId, chapters) }
-            saveStatus = "تم حفظ الفصول تلقائيًا"
+        chapterCounts = withContext(Dispatchers.IO) { database.getChapterCounts() }
+        saveStatus = when {
+            folderError != null -> "تم الحفظ داخل التطبيق، وتعذر تحديث مجلد الملفات: $folderError"
+            selectedFolder.isNotBlank() -> "تم الحفظ تلقائيًا داخل مجلد القصة"
+            else -> "تم الحفظ تلقائيًا داخل التطبيق — اختر مجلدًا للحفظ الخارجي"
         }
-    }
-    LaunchedEffect(currentId, seriesBible) {
-        val projectId = currentId
-        if (projectId != null) {
-            delay(600)
-            withContext(Dispatchers.IO) { database.saveSeriesBible(projectId, seriesBible) }
-            saveStatus = "تم حفظ Series Bible تلقائيًا"
-        }
-    }
-    LaunchedEffect(currentId, characters) {
-        val projectId = currentId
-        if (projectId != null) {
-            delay(600)
-            withContext(Dispatchers.IO) { database.replaceCharacters(projectId, characters) }
-            saveStatus = "تم حفظ الشخصيات تلقائيًا"
-        }
-    }
-    LaunchedEffect(author) {
-        preferences.edit().putString("default_author", author).apply()
-    }
-    LaunchedEffect(watermarkEnabled, watermarkPosition, watermarkSize, watermarkOpacity) {
-        preferences.edit().putBoolean("watermark_enabled", watermarkEnabled).putString("watermark_position", watermarkPosition).putString("watermark_size", watermarkSize).putString("watermark_opacity", watermarkOpacity).apply()
+        return savedId
     }
 
-    LaunchedEffect(idea, storyTitle, storyText, coverImageUri, coverStyle, author, age, format, length, isSeries, seriesPart, narration, narrator, speed, selectedGenres, currentId, chapters, characters, folderTreeUri) {
-        if (idea.isNotBlank() && author.isNotBlank() && selectedGenres.isNotEmpty()) {
-            delay(800)
-            val project = StoryProject(
-                idea = idea, author = author, age = age, format = format, length = length,
-                isSeries = isSeries, narration = narration, narrator = narrator,
-                speed = speed, genres = selectedGenres.toList(),
-                title = storyTitle, storyText = storyText, coverImageUri = coverImageUri, coverStyle = coverStyle, seriesPart = seriesPart
-            )
-            val savedId = withContext(Dispatchers.IO) { database.save(project, currentId) }
-            currentId = savedId
-            projects = withContext(Dispatchers.IO) { database.getAll() }
-            if (folderTreeUri.isNotBlank()) {
-                try {
-                    withContext(Dispatchers.IO) { StoryFolderStorage.saveProject(context, Uri.parse(folderTreeUri), project.copy(id = savedId), chapters, characters) }
-                    saveStatus = "تم الحفظ تلقائيًا داخل مجلد القصة"
-                } catch (error: Exception) {
-                    saveStatus = "تم الحفظ داخل التطبيق، وتعذر تحديث مجلد الملفات: ${error.localizedMessage ?: "خطأ"}"
-                }
-            } else saveStatus = "تم الحفظ تلقائيًا داخل التطبيق — اختر مجلدًا للحفظ الخارجي"
-        } else {
-            saveStatus = "اكتب فكرة القصة واسم المؤلف لتفعيل الحفظ التلقائي"
-        }
-    }
-
-    fun startNewProject() {
+    fun applyProject(
+        project: StoryProject,
+        loadedChapters: List<StoryChapter>,
+        loadedCharacters: List<StoryCharacter>,
+        loadedBible: SeriesBible
+    ) {
         showLibrary = false
+        editorStateReady = true
+        currentId = project.id
+        chapters = loadedChapters
+        characters = loadedCharacters
+        seriesBible = loadedBible
+        idea = project.idea
+        storyTitle = project.title
+        storyText = project.storyText
+        coverImageUri = project.coverImageUri
+        coverStyle = project.coverStyle
+        author = project.author
+        age = project.age
+        format = project.format
+        length = project.length
+        isSeries = project.isSeries
+        narration = project.narration
+        narrator = project.narrator
+        speed = project.speed
+        selectedGenres = project.genres.toSet()
+        validationReport = null
+        chapterValidationReport = null
+        storyPrompt = ""
+        chapterPrompt = ""
+        saveStatus = "تم فتح المشروع"
+    }
+
+    fun resetEditor(returnToLibrary: Boolean = false) {
+        showLibrary = returnToLibrary
+        editorStateReady = true
         currentId = null
         idea = ""
         storyTitle = ""
@@ -225,30 +284,126 @@ private fun StorySetupScreen() {
         narrator = "صوت رجل"
         speed = "عادي"
         selectedGenres = setOf("مغامرات", "فانتازيا")
+        validationReport = null
+        chapterValidationReport = null
+        storyPrompt = ""
+        chapterPrompt = ""
         saveStatus = "مشروع جديد"
     }
 
+    fun startNewProject() {
+        if (projectTransitionInProgress) return
+        projectTransitionInProgress = true
+        scope.launch {
+            try {
+                persistCurrentDraft(force = true)
+                resetEditor()
+            } catch (error: Exception) {
+                saveStatus = "تعذر حفظ المشروع الحالي: ${error.localizedMessage ?: "خطأ"}"
+            } finally {
+                projectTransitionInProgress = false
+            }
+        }
+    }
+
     fun openProject(project: StoryProject) {
-        showLibrary = false
-        chapters = database.getChapters(project.id)
-        characters = database.getCharacters(project.id)
-        seriesBible = database.getSeriesBible(project.id)
-        currentId = project.id
-        idea = project.idea
-        storyTitle = project.title
-        storyText = project.storyText
-        coverImageUri = project.coverImageUri
-        coverStyle = project.coverStyle
-        author = project.author
-        age = project.age
-        format = project.format
-        length = project.length
-        isSeries = project.isSeries
-        narration = project.narration
-        narrator = project.narrator
-        speed = project.speed
-        selectedGenres = project.genres.toSet()
-        saveStatus = "تم فتح المشروع"
+        if (projectTransitionInProgress) return
+        projectTransitionInProgress = true
+        scope.launch {
+            try {
+                persistCurrentDraft(force = true)
+                val details = withContext(Dispatchers.IO) {
+                    Triple(
+                        database.getChapters(project.id),
+                        database.getCharacters(project.id),
+                        database.getSeriesBible(project.id)
+                    )
+                }
+                applyProject(project, details.first, details.second, details.third)
+            } catch (error: Exception) {
+                saveStatus = "تعذر فتح المشروع: ${error.localizedMessage ?: "خطأ"}"
+            } finally {
+                projectTransitionInProgress = false
+            }
+        }
+    }
+
+    val lifecycleOwner = context as? LifecycleOwner
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) {
+                val snapshot = latestDraft.value
+                val hasContent = snapshot.project.idea.isNotBlank() || snapshot.project.title.isNotBlank() ||
+                    snapshot.project.storyText.isNotBlank() || snapshot.project.coverImageUri.isNotBlank() ||
+                    snapshot.chapters.isNotEmpty() || snapshot.characters.isNotEmpty() ||
+                    snapshot.seriesBible.toPromptContext().isNotBlank()
+                if (hasContent || snapshot.projectId != null) {
+                    CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+                        runCatching {
+                            draftDatabaseMutex.withLock { persistDraftToDatabase(database, snapshot) }
+                        }
+                    }
+                }
+            }
+        }
+        lifecycleOwner?.lifecycle?.addObserver(observer)
+        onDispose { lifecycleOwner?.lifecycle?.removeObserver(observer) }
+    }
+
+    LaunchedEffect(Unit) {
+        val loadedProjects = withContext(Dispatchers.IO) { database.getAll() }
+        projects = loadedProjects
+        chapterCounts = withContext(Dispatchers.IO) { database.getChapterCounts() }
+        val restoreId = currentId.takeIf { !showLibrary }
+        val activeProject = restoreId?.let { id -> loadedProjects.firstOrNull { it.id == id } }
+        if (activeProject != null) {
+            val details = withContext(Dispatchers.IO) {
+                Triple(
+                    database.getChapters(activeProject.id),
+                    database.getCharacters(activeProject.id),
+                    database.getSeriesBible(activeProject.id)
+                )
+            }
+            if (editorStateReady) {
+                chapters = details.first
+                characters = details.second
+                seriesBible = details.third
+            } else {
+                applyProject(activeProject, details.first, details.second, details.third)
+            }
+        } else if (restoreId != null) {
+            currentId = null
+            showLibrary = true
+        }
+    }
+    LaunchedEffect(author) {
+        preferences.edit().putString("default_author", author).apply()
+    }
+    LaunchedEffect(watermarkEnabled, watermarkPosition, watermarkSize, watermarkOpacity) {
+        preferences.edit().putBoolean("watermark_enabled", watermarkEnabled).putString("watermark_position", watermarkPosition).putString("watermark_size", watermarkSize).putString("watermark_opacity", watermarkOpacity).apply()
+    }
+
+    LaunchedEffect(idea, storyTitle, storyText, coverImageUri, coverStyle, author, age, format, length, isSeries, seriesPart, narration, narrator, speed, selectedGenres, currentId, chapters, characters, seriesBible, folderTreeUri) {
+        if ((idea.isNotBlank() && author.isNotBlank()) || currentId != null) {
+            delay(800)
+            try {
+                persistCurrentDraft()
+            } catch (error: Exception) {
+                saveStatus = "تعذر الحفظ التلقائي: ${error.localizedMessage ?: "خطأ"}"
+            }
+        } else {
+            saveStatus = "اكتب فكرة القصة واسم المؤلف لتفعيل الحفظ التلقائي"
+        }
+    }
+
+    if (projectTransitionInProgress) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = {},
+            title = { Text("جاري حفظ المشروع") },
+            text = { Text("انتظر لحظة قبل تبديل المشروع.") },
+            confirmButton = {},
+            properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false)
+        )
     }
 
     if (showLibrary) {
@@ -304,7 +459,7 @@ private fun StorySetupScreen() {
                             Text("${project.format} • ${project.age} • ${project.length}")
                             Text(if (project.isSeries) "سلسلة — الجزء ${project.seriesPart}" else "قصة مستقلة")
                             Text("آخر تعديل: " + java.text.SimpleDateFormat("yyyy/MM/dd  HH:mm", java.util.Locale.getDefault()).format(java.util.Date(project.updatedAt)))
-                            Text("عدد الفصول: " + chaptersCount(project.id))
+                            Text("عدد الفصول: ${chapterCounts[project.id] ?: 0}")
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Button(onClick = { openProject(project) }) { Text("فتح المشروع") }
                                 TextButton(onClick = { pendingDeleteProject = project }) { Text("حذف") }
@@ -323,9 +478,17 @@ private fun StorySetupScreen() {
                     TextButton(onClick = {
                         pendingDeleteProject = null
                         scope.launch {
-                            withContext(Dispatchers.IO) { database.delete(project.id) }
-                            projects = withContext(Dispatchers.IO) { database.getAll() }
-                            if (currentId == project.id) startNewProject()
+                            try {
+                                val deletingCurrent = currentId == project.id
+                                if (deletingCurrent) resetEditor(returnToLibrary = true)
+                                draftDatabaseMutex.withLock {
+                                    withContext(Dispatchers.IO) { database.delete(project.id) }
+                                }
+                                projects = withContext(Dispatchers.IO) { database.getAll() }
+                                chapterCounts = withContext(Dispatchers.IO) { database.getChapterCounts() }
+                            } catch (error: Exception) {
+                                saveStatus = "تعذر حذف المشروع: ${error.localizedMessage ?: "خطأ"}"
+                            }
                         }
                     }) { Text("حذف المشروع") }
                 },
@@ -341,7 +504,23 @@ private fun StorySetupScreen() {
     ) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("تحرير المشروع", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            TextButton(onClick = { showLibrary = true; projects = database.getAll() }) { Text("المكتبة") }
+            TextButton(onClick = {
+                if (!projectTransitionInProgress) {
+                    projectTransitionInProgress = true
+                    scope.launch {
+                        try {
+                            persistCurrentDraft(force = true)
+                            projects = withContext(Dispatchers.IO) { database.getAll() }
+                            chapterCounts = withContext(Dispatchers.IO) { database.getChapterCounts() }
+                            showLibrary = true
+                        } catch (error: Exception) {
+                            saveStatus = "تعذر حفظ المشروع قبل فتح المكتبة: ${error.localizedMessage ?: "خطأ"}"
+                        } finally {
+                            projectTransitionInProgress = false
+                        }
+                    }
+                }
+            }) { Text("المكتبة") }
         }
         Text("استوديو إنشاء القصص والروايات وتجهيزها للنشر", style = MaterialTheme.typography.bodyLarge)
 
@@ -376,9 +555,17 @@ private fun StorySetupScreen() {
                             OutlinedButton(onClick = { openProject(project) }) { Text("فتح") }
                             TextButton(onClick = {
                                 scope.launch {
-                                    withContext(Dispatchers.IO) { database.delete(project.id) }
-                                    projects = withContext(Dispatchers.IO) { database.getAll() }
-                                    if (currentId == project.id) startNewProject()
+                                    try {
+                                        val deletingCurrent = currentId == project.id
+                                        if (deletingCurrent) resetEditor()
+                                        draftDatabaseMutex.withLock {
+                                            withContext(Dispatchers.IO) { database.delete(project.id) }
+                                        }
+                                        projects = withContext(Dispatchers.IO) { database.getAll() }
+                                        chapterCounts = withContext(Dispatchers.IO) { database.getChapterCounts() }
+                                    } catch (error: Exception) {
+                                        saveStatus = "تعذر حذف المشروع: ${error.localizedMessage ?: "خطأ"}"
+                                    }
                                 }
                             }) { Text("حذف") }
                         }

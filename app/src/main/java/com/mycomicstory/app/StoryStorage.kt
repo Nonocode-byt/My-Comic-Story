@@ -154,6 +154,18 @@ class StoryDatabase(context: Context) :
         return projects
     }
 
+    fun getChapterCounts(): Map<Long, Int> {
+        val counts = mutableMapOf<Long, Int>()
+        readableDatabase.rawQuery(
+            "SELECT project_id, COUNT(*) FROM chapters GROUP BY project_id", null
+        ).use { cursor ->
+            while (cursor.moveToNext()) {
+                counts[cursor.getLong(0)] = cursor.getInt(1)
+            }
+        }
+        return counts
+    }
+
     fun getChapters(projectId: Long): List<StoryChapter> {
         val result = mutableListOf<StoryChapter>()
         readableDatabase.query("chapters", null, "project_id = ?", arrayOf(projectId.toString()), null, null, "position ASC").use { c ->
