@@ -1,7 +1,6 @@
 package com.mycomicstory.app
 
 import android.content.Context
-import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
@@ -76,18 +75,16 @@ object PdfExporter {
             val (coverPage, coverCanvas) = newPage()
             coverCanvas.drawColor(android.graphics.Color.rgb(37, 65, 78))
             if (project.coverImageUri.isNotBlank()) {
+                val bitmap = CoverImageUtils.decode(context, Uri.parse(project.coverImageUri))
                 try {
-                    context.contentResolver.openInputStream(Uri.parse(project.coverImageUri))?.use { input ->
-                        BitmapFactory.decodeStream(input)?.let { bitmap ->
-                            val scale = min(pageWidth.toFloat() / bitmap.width, pageHeight.toFloat() / bitmap.height)
-                            val w = bitmap.width * scale
-                            val h = bitmap.height * scale
-                            val dest = RectF((pageWidth - w) / 2f, (pageHeight - h) / 2f, (pageWidth + w) / 2f, (pageHeight + h) / 2f)
-                            coverCanvas.drawBitmap(bitmap, null, dest, Paint(Paint.ANTI_ALIAS_FLAG))
-                            bitmap.recycle()
-                        }
-                    }
-                } catch (_: Exception) { }
+                    val scale = min(pageWidth.toFloat() / bitmap.width, pageHeight.toFloat() / bitmap.height)
+                    val w = bitmap.width * scale
+                    val h = bitmap.height * scale
+                    val dest = RectF((pageWidth - w) / 2f, (pageHeight - h) / 2f, (pageWidth + w) / 2f, (pageHeight + h) / 2f)
+                    coverCanvas.drawBitmap(bitmap, null, dest, Paint(Paint.ANTI_ALIAS_FLAG))
+                } finally {
+                    bitmap.recycle()
+                }
             }
             val overlay = Paint().apply { color = 0x99000000.toInt() }
             coverCanvas.drawRect(0f, 0f, pageWidth.toFloat(), pageHeight.toFloat(), overlay)

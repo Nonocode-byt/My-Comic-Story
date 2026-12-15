@@ -3,7 +3,6 @@ package com.mycomicstory.app
 import android.content.Context
 import android.net.Uri
 import java.io.IOException
-import java.util.Locale
 import java.util.zip.CRC32
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -39,8 +38,8 @@ object EpubExporter {
                 putText(zip, "OEBPS/nav.xhtml", navigation(title, chapters))
                 putText(zip, "OEBPS/title.xhtml", titlePage(title, project.author, cover != null))
                 if (cover != null) {
-                    putText(zip, "OEBPS/cover.xhtml", coverPage(cover.third))
-                    putBytes(zip, "OEBPS/images/cover.${cover.third}", cover.first)
+                    putText(zip, "OEBPS/cover.xhtml", coverPage(cover.extension))
+                    putBytes(zip, "OEBPS/images/cover.${cover.extension}", cover.bytes)
                 }
                 putText(zip, "OEBPS/package.opf", packageDocument(title, project, chapters, cover))
                 putText(zip, "OEBPS/chapter-000.xhtml", manuscriptPage(project.storyText))
@@ -51,38 +50,16 @@ object EpubExporter {
         } ?: throw IOException("Unable to open EPUB destination")
     }
 
-    private fun readCover(context: Context, value: String): Triple<ByteArray, String, String>? {
+    private fun readCover(context: Context, value: String): EncodedCover? {
         if (value.isBlank()) return null
-        return try {
-            val uri = Uri.parse(value)
-            val media = context.contentResolver.getType(uri)?.lowercase(Locale.ROOT)
-            val extension = when (media) {
-                "image/png" -> "png"
-                "image/webp" -> "webp"
-                "image/jpeg", "image/jpg" -> "jpg"
-                else -> when (uri.lastPathSegment?.substringAfterLast('.', "")?.lowercase(Locale.ROOT)) {
-                    "png" -> "png"
-                    "webp" -> "webp"
-                    else -> "jpg"
-                }
-            }
-            val mime = when (extension) {
-                "png" -> "image/png"
-                "webp" -> "image/webp"
-                else -> "image/jpeg"
-            }
-            val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return null
-            Triple(bytes, mime, extension)
-        } catch (_: Exception) {
-            null
-        }
+        return CoverImageUtils.encodeForEpub(context, Uri.parse(value))
     }
 
     private fun packageDocument(
         title: String,
         project: StoryProject,
         chapters: List<StoryChapter>,
-        cover: Triple<ByteArray, String, String>?
+        cover: EncodedCover?
     ): String = buildString {
         append("""<?xml version="1.0" encoding="UTF-8"?>
 <package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="book-id" xml:lang="en">
@@ -101,7 +78,7 @@ object EpubExporter {
 """)
         if (cover != null) {
             append("""    <item id="cover-page" href="cover.xhtml" media-type="application/xhtml+xml"/>
-    <item id="cover-image" href="images/cover.${cover.third}" media-type="${cover.second}" properties="cover-image"/>
+    <item id="cover-image" href="images/cover.${cover.extension}" media-type="${cover.mimeType}" properties="cover-image"/>
 """)
         }
         chapters.forEachIndexed { index, _ ->
