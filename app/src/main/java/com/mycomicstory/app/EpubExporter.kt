@@ -3,6 +3,7 @@ package com.mycomicstory.app
 import android.content.Context
 import android.net.Uri
 import java.io.IOException
+import java.util.UUID
 import java.util.zip.CRC32
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -19,6 +20,14 @@ object EpubExporter {
         chapters: List<StoryChapter>
     ) {
         val title = project.title.ifBlank { "Untitled Story" }
+        val publicationId = try {
+            UUID.fromString(project.publicationId).toString()
+        } catch (error: Exception) {
+            throw IOException("The saved project has no valid EPUB identifier.", error)
+        }
+        if (publicationId != project.publicationId.lowercase(java.util.Locale.ROOT)) {
+            throw IOException("The saved project has no valid EPUB identifier.")
+        }
         val cover = readCover(context, project.coverImageUri)
         context.contentResolver.openOutputStream(destination)?.use { raw ->
             ZipOutputStream(raw).use { zip ->
@@ -41,7 +50,7 @@ object EpubExporter {
                     putText(zip, "OEBPS/cover.xhtml", coverPage(cover.extension))
                     putBytes(zip, "OEBPS/images/cover.${cover.extension}", cover.bytes)
                 }
-                putText(zip, "OEBPS/package.opf", packageDocument(title, project, chapters, cover))
+                putText(zip, "OEBPS/package.opf", packageDocument(title, project, chapters, cover, publicationId))
                 putText(zip, "OEBPS/chapter-000.xhtml", manuscriptPage(project.storyText))
                 chapters.forEachIndexed { index, chapter ->
                     putText(zip, "OEBPS/chapter-${(index + 1).toString().padStart(3, '0')}.xhtml", chapterPage(index + 1, chapter))
@@ -59,12 +68,13 @@ object EpubExporter {
         title: String,
         project: StoryProject,
         chapters: List<StoryChapter>,
-        cover: EncodedCover?
+        cover: EncodedCover?,
+        publicationId: String
     ): String = buildString {
         append("""<?xml version="1.0" encoding="UTF-8"?>
 <package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="book-id" xml:lang="en">
   <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
-    <dc:identifier id="book-id">urn:uuid:${project.id}-${project.updatedAt}</dc:identifier>
+    <dc:identifier id="book-id">urn:uuid:$publicationId</dc:identifier>
     <dc:title>${xml(title)}</dc:title>
     <dc:creator>${xml(project.author.ifBlank { "Unknown Author" })}</dc:creator>
     <dc:language>en</dc:language>
@@ -140,9 +150,7 @@ p { text-indent: 1.2em; margin: 0.4em 0; }
 <html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><title>${xml(heading)}</title><link rel="stylesheet" type="text/css" href="styles.css"/></head>
 <body><h1>${xml(heading)}</h1>${body.split(Regex("\\R\\s*\\R")).filter { it.isNotBlank() }.joinToString("\n") { "<p>${xml(it).replace("\n", "<br/>")}</p>" }}</body></html>"""
 
-    private fun xml(value: String): String = value
-        .replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-        .replace("\"", "&quot;").replace("'", "&apos;")
+    private fun xml(value: String): String = XmlEscaping.escape(value)
 
     private fun putText(zip: ZipOutputStream, name: String, value: String) =
         putBytes(zip, name, value.toByteArray(Charsets.UTF_8))

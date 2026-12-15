@@ -106,12 +106,7 @@ object DocxExporter {
 
     private fun xmlHeader() = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
 
-    private fun xml(value: String): String = value
-        .replace("&", "&amp;")
-        .replace("<", "&lt;")
-        .replace(">", "&gt;")
-        .replace("\"", "&quot;")
-        .replace("'", "&apos;")
+    private fun xml(value: String): String = XmlEscaping.escape(value)
 
     private fun putText(zip: ZipOutputStream, name: String, value: String) {
         zip.putNextEntry(ZipEntry(name))

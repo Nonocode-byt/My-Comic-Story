@@ -3,7 +3,6 @@ package com.mycomicstory.app
 import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
-import android.database.Cursor
 import java.io.IOException
 import java.util.UUID
 
@@ -18,9 +17,8 @@ object StoryFolderStorage {
         chapters: List<StoryChapter>,
         characters: List<StoryCharacter>
     ) {
-        val resolver = context.contentResolver
         val appRoot = findOrCreateDirectory(context, treeUri, APP_FOLDER)
-        val storyName = safeName(project.title.ifBlank { project.idea.take(50) }.ifBlank { "Untitled Story" })
+        val storyName = storyFolderName(project)
         val storyFolder = findOrCreateDirectory(context, appRoot, storyName)
         val destination = if (project.isSeries) {
             findOrCreateDirectory(context, storyFolder, "Part " + safeName(project.seriesPart.ifBlank { "1" }))
@@ -47,28 +45,9 @@ object StoryFolderStorage {
         }
         writeFile(context, destination, "Story.txt", "text/plain", manuscript)
         if (project.coverImageUri.isNotBlank()) {
-            val coverUri = Uri.parse(project.coverImageUri)
-            val detectedMime = resolver.getType(coverUri)?.substringBefore(';')
-            val extension = when (detectedMime) {
-                "image/png" -> "png"
-                "image/webp" -> "webp"
-                "image/gif" -> "gif"
-                "image/jpeg", "image/jpg" -> "jpg"
-                else -> when (coverUri.lastPathSegment?.substringAfterLast('.', "")?.lowercase()) {
-                    "png" -> "png"
-                    "webp" -> "webp"
-                    "gif" -> "gif"
-                    else -> "jpg"
-                }
-            }
-            val coverMime = when (extension) {
-                "png" -> "image/png"
-                "webp" -> "image/webp"
-                "gif" -> "image/gif"
-                else -> "image/jpeg"
-            }
-            copyFile(context, coverUri, destination, "Cover.$extension", coverMime)
-            deleteObsoleteCoverFiles(context, destination, "Cover.$extension")
+            val encodedCover = CoverImageUtils.encodeForEpub(context, Uri.parse(project.coverImageUri))
+            writeBytes(context, destination, "Cover.${encodedCover.extension}", encodedCover.mimeType, encodedCover.bytes)
+            deleteObsoleteCoverFiles(context, destination, "Cover.${encodedCover.extension}")
         } else {
             deleteObsoleteCoverFiles(context, destination)
         }
@@ -100,7 +79,7 @@ object StoryFolderStorage {
         mime: String
     ): ExportTarget {
         val appRoot = findOrCreateDirectory(context, treeUri, APP_FOLDER)
-        val storyName = safeName(project.title.ifBlank { project.idea.take(50) }.ifBlank { "Untitled Story" })
+        val storyName = storyFolderName(project)
         val storyFolder = findOrCreateDirectory(context, appRoot, storyName)
         val destination = if (project.isSeries) {
             findOrCreateDirectory(context, storyFolder, "Part " + safeName(project.seriesPart.ifBlank { "1" }))
@@ -194,6 +173,12 @@ object StoryFolderStorage {
         obsolete.forEach { DocumentsContract.deleteDocument(resolver, it) }
     }
 
+    private fun storyFolderName(project: StoryProject): String {
+        val displayName = project.title.ifBlank { project.idea.take(50) }.ifBlank { "Untitled Story" }.take(35)
+        val stableId = project.publicationId.ifBlank { "project-${project.id}" }
+        return safeName("$displayName [$stableId]")
+    }
+
     private fun safeName(value: String): String =
         value.trim().replace(Regex("[\\\\/:*?\"<>|]"), "_").take(80).ifBlank { "Untitled" }
 
@@ -216,27 +201,15 @@ object StoryFolderStorage {
             ?: throw IOException("Unable to create folder: " + name)
     }
 
-    private fun writeFile(context: Context, parent: Uri, name: String, mime: String, content: String) {
-        val target = createStagedFile(context, parent, name, mime)
-        try {
-            context.contentResolver.openOutputStream(target.temporaryUri, "wt")
-                ?.bufferedWriter(Charsets.UTF_8)?.use { it.write(content) }
-                ?: throw IOException("Unable to write " + name)
-            commitExport(context, target)
-        } catch (error: Exception) {
-            discardExport(context, target)
-            throw error
-        }
-    }
+    private fun writeFile(context: Context, parent: Uri, name: String, mime: String, content: String) =
+        writeBytes(context, parent, name, mime, content.toByteArray(Charsets.UTF_8))
 
-    private fun copyFile(context: Context, source: Uri, parent: Uri, name: String, mime: String) {
+    private fun writeBytes(context: Context, parent: Uri, name: String, mime: String, bytes: ByteArray) {
         val target = createStagedFile(context, parent, name, mime)
         try {
-            context.contentResolver.openInputStream(source)?.use { input ->
-                context.contentResolver.openOutputStream(target.temporaryUri, "wt")?.use { output ->
-                    input.copyTo(output)
-                } ?: throw IOException("Unable to write cover image")
-            } ?: throw IOException("Unable to read cover image")
+            context.contentResolver.openOutputStream(target.temporaryUri, "wt")?.use { output ->
+                output.write(bytes)
+            } ?: throw IOException("Unable to write " + name)
             commitExport(context, target)
         } catch (error: Exception) {
             discardExport(context, target)

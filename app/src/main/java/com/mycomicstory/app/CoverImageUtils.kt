@@ -28,7 +28,7 @@ internal object CoverImageUtils {
         return sampleSize.toInt()
     }
 
-    fun decode(context: Context, uri: Uri): Bitmap {
+    fun decode(context: Context, uri: Uri, maxDimension: Int = MAX_DIMENSION): Bitmap {
         val resolver = context.contentResolver
         try {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -38,7 +38,7 @@ internal object CoverImageUtils {
                 throw IOException("The selected cover image could not be decoded.")
             }
             val options = BitmapFactory.Options().apply {
-                inSampleSize = calculateInSampleSize(bounds.outWidth, bounds.outHeight, MAX_DIMENSION)
+                inSampleSize = calculateInSampleSize(bounds.outWidth, bounds.outHeight, maxDimension)
                 inPreferredConfig = Bitmap.Config.ARGB_8888
             }
             return resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
